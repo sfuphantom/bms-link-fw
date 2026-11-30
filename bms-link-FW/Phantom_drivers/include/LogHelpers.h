@@ -15,12 +15,6 @@
 
 #include "PhantomAlgorithms.h"
 
-// Only Serial_Write() and Serial_ReadByte() in the .c depend on this.
-// CUSTOM (other board, SIL, SPI...): write SerialPort_Write() and SerialPort_ReadByte() yourself.
-#define SERIAL_TRANSPORT_SCI        0
-#define SERIAL_TRANSPORT_CUSTOM     1
-#define SERIAL_TRANSPORT            SERIAL_TRANSPORT_SCI
-
 #define SOH_BYTE            0x01
 #define EOT_BYTE            0x04
 #define SERIAL_USE_CRC      1           // same as USE_CRC in uart_receiver.py
@@ -38,11 +32,6 @@ typedef enum {
     MSG_CAN,            // [msg box u8][data bytes]
     MSG_DATA            // sections: ([section id][len u16][section data]) ...
 } msg_ID_t;
-
-#if SERIAL_TRANSPORT == SERIAL_TRANSPORT_CUSTOM
-void SerialPort_Write   (const uint8_t * const data, const uint16_t len);   // has to send everything before it returns
-bool SerialPort_ReadByte(uint8_t * const byte);                             // false if nothing received, must not wait
-#endif
 
 // Basic send / receive. Nothing else in the logs touches the hardware.
 void Serial_Write   (const uint8_t * const data, const uint16_t len);
