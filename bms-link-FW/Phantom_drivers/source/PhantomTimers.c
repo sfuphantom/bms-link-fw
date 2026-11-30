@@ -7,35 +7,25 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "rti.h"
 #include "PhantomAlgorithms.h"
 #include "PhantomTimers.h"
+#include "Timer_stubs.h"
 
 //----------------------------------------------------------------------------------------
-// Clock: the RTI free running counter is only 32 bit (wraps every 2^32 ticks, ~107 s at 40 MHz).
-// An interrupt counts the wraps, so the full time is (wraps << 32) | counter.
+// Clock: the hardware free running counter is 32 bit (wraps every 2^32 ticks).
+// An overflow upcall counts the wraps, so the full time is (wraps << 32) | counter.
 //----------------------------------------------------------------------------------------
-static volatile uint32_t rti_overflowCount = 0;
-static volatile const uint32_t * const nowTickReg = &rtiREG1->CNT[rtiCOUNTER_BLOCK0].FRCx;
-
-static void startCounterIfStopped(void){
-    if ((rtiREG1->GCTRL & (1U << rtiCOUNTER_BLOCK0)) == 0U){
-        rtiStartCounter(rtiCOUNTER_BLOCK0);
-    }
-}
+static volatile uint32_t timer_overflowCount = 0;
 
 void initPhantomTimers(void){
-    rti_overflowCount = 0;
-    startCounterIfStopped();
-    rtiEnableNotification(rtiNOTIFICATION_COUNTER0);
+    timer_overflowCount = 0;
+    timerHw_startCounter();
+    timerHw_enableOverflow();
 }
 
-// The HAL calls this from the RTI interrupt.
-void rtiNotification(uint32 notification){
-    if (notification == rtiNOTIFICATION_COUNTER0){
-        rtiREG1->INTFLAG = rtiNOTIFICATION_COUNTER0;    // write 1 to clear (no read-modify-write)
-        rti_overflowCount++;
-    }
+// Called from the timer overflow ISR in Timer_stubs.
+void timer_handleOverflow(void){
+    timer_overflowCount++;
 }
 
 ticks_t getNow_tick(void){
@@ -44,9 +34,9 @@ ticks_t getNow_tick(void){
 
     // if the interrupt fired between the two reads, read again
     do {
-        overflows = rti_overflowCount;
-        counter   = *nowTickReg;
-    } while (overflows != rti_overflowCount);
+        overflows = timer_overflowCount;
+        counter   = timerHw_getCounter();
+    } while (overflows != timer_overflowCount);
 
     return ((ticks_t)overflows << 32) | counter;    // no union, so byte order doesn't matter
 }
@@ -72,14 +62,14 @@ ticks_t ticks_make(const uint32_t min, const uint32_t sec, const uint32_t ms,
 // Blocking waits. They read the raw 32 bit counter, so they also work inside an interrupt.
 //----------------------------------------------------------------------------------------
 void delay_ticks(ticks_t ticks){
-    startCounterIfStopped();
+    timerHw_startCounter();
 
     while (ticks > 0){
         // 32 bit subtraction wraps correctly, but only for waits under 2^32 ticks
         const uint32_t chunk = (uint32_t)MIN_VAL(ticks, (ticks_t)INT32_MAX);
-        const uint32_t start = *nowTickReg;
+        const uint32_t start = timerHw_getCounter();
 
-        while ((uint32_t)(*nowTickReg - start) < chunk){
+        while ((uint32_t)(timerHw_getCounter() - start) < chunk){
             /* busy wait */
         }
         ticks -= chunk;
