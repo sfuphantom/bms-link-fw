@@ -6,22 +6,22 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#include "rti.h"
-#include "spi.h"
-#include "can.h"
-#include "het.h"
-#include "ecap.h"
-#include "sys_vim.h"
-#include "sys_core.h"
-#include "system.h"
-#include "sci.h"
-#include "gio.h"
+#include "Cpu_stubs.h"
+#include "PhantomPinAlloc.h"
+#include "GIO_stubs.h"
+#include "CAN_stubs.h"
+#include "UART_stubs.h"
+#include "Timer_stubs.h"
+#include "PWM_stubs.h"
+#include "ADC_stubs.h"
+#include "DAC_stubs.h"
 
 #include "SlaveCommunation_Functions.h"
 #include "BMS_Data.h"
 #include "Charger.h"
 #include "Fans.h"
 #include "SPI_helpers.h"
+#include "Can_helpers.h"
 
 #include "PhantomAlgorithms.h"
 #include "PhantomTimers.h"
@@ -255,13 +255,6 @@ static void initTasks(void)
 //----------------------------------------------------------------------------------------------------
 // Init
 //----------------------------------------------------------------------------------------------------
-static void enableAllInterrupts(void)
-{
-    vimInit();
-    _enable_IRQ();
-    _enable_interrupt_();
-}
-
 void restart_BMS_system(void)
 {
     Fans_Init();
@@ -272,25 +265,30 @@ void restart_BMS_system(void)
 
 void init_BMS_system(void)
 {
-    systemInit();
+    const bool boardOk = board_selfCheck();
 
 #warning Interrupts are on before the peripherals below are initialized (same as the old code). Move it to the end if an early interrupt can touch uninitialized data.
-    enableAllInterrupts();
+    cpuHw_init();
 
-    spiInit();
-    canInit();
-    gioInit();
-    hetInit();
-    ecapInit();
-    sciInit();
+    spiHw_init();
+    can_init();
+    gioHw_init();
+    pwmHw_init();
+    uartHw_init();
+    adcHw_init();
+    dacHw_init();
 
-    rtiInit();
+    timerHw_init();
     initPhantomTimers();
-    rtiStartCounter(rtiCOUNTER_BLOCK0);
+    timerHw_startCounter();
 
     BatteryData_Init();
     Charger_Init();
     Fault_Init();           // needs CAN and the charger to be initialized first
 
     restart_BMS_system();
+
+    if (!boardOk) {
+        Fault_RaiseBMS(DEBUG_FLAG);
+    }
 }

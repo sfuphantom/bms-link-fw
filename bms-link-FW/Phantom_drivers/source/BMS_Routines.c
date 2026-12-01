@@ -1,7 +1,6 @@
 /*
  * BMS_Routines.c
  */
-// #include "spi.h"
 #include <stdint.h>
 #include <stdbool.h>
 

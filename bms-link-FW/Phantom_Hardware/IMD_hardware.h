@@ -18,7 +18,6 @@
 
 #include <IMD_DataSheetSpec.h>
 #include <FSAE_Rules_2027_EV.h>
-#include "hal_stdtypes.h"
 
 //--------------------------------------------------------------------------
 // IMD message names are taken from the IMD datasheet

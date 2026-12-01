@@ -4,9 +4,10 @@
  * Hardware-specific implementation of SPI operations.
  */
 
+#include "Hardware_Select.h"
 #include "SPI_stubs.h"
 
-#if defined(BOARD_TMS570_HW)
+#if BOARD == BOARD_TMS570_HW
 
 #include "spi.h"
 #include "reg_spi.h"
@@ -92,10 +93,10 @@ SpiStatus_t spiHw_exchange(uint8_t fmt, uint16_t tx, uint16_t *rx)
     return (spiHw_errors() != 0U) ? SPI_ERR_BUS : SPI_OK;
 }
 
-#elif defined(BOARD_STM32_HW)
-#error "BOARD_STM32_HW is not implemented yet"
-#elif defined(BOARD_SIL)
-#error "BOARD_SIL is not implemented yet"
+#elif BOARD == BOARD_STM32_HW
+  #error "STM32 SPI stubs not implemented"
+#elif BOARD == BOARD_SIL
+  #error "SIL SPI stubs not implemented"
 #else
-#error "No valid BOARD selected in Hardware_Select.h"
+  #error "Unknown BOARD"
 #endif

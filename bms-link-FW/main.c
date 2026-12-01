@@ -1,5 +1,5 @@
-#include "sys_common.h"
-#include "system.h"
+#include <stdbool.h>
+#include <stdint.h>
 
 #include "BMS_Routines.h"
 #include "BMS_Tasks.h"
@@ -11,17 +11,7 @@
 #include "Fault_handler.h"
 
 #include "SlaveCommunation_Functions.h"
-
-#include "rti.h"
-#include "het.h"
-#include "reg_het.h"
-#include "ecap.h"
-#include "reg_ecap.h" //for ecapREG2 in capGetSignal call
-#include "etpwm.h"
-#include "can.h"
-#include "reg_can.h"
 #include "Fans.h"
-#include "sci.h"
 
 bool clearFault = true;
 
