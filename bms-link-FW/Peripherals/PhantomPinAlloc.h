@@ -47,9 +47,12 @@ typedef enum {
 } PwmReadName_t;
 
 typedef enum {
-    PWM_WRITE_FAN_OUT,
+    PWM_WRITE_FAN_0 = 0,
+    PWM_WRITE_FAN_1,
     PWM_WRITE_COUNT
 } PwmWriteName_t;
+
+#define PWM_WRITE_FAN_OUT   PWM_WRITE_FAN_0
 
 /* ------------------------------------------------------------------------- */
 /* 3. CAN Logical Boxes (Split Rx / Tx per R5)                              */
@@ -74,12 +77,14 @@ typedef enum {
 /* ------------------------------------------------------------------------- */
 /* 4. Analog Logical Names (ADC Read / DAC Write per R5)                    */
 /* ------------------------------------------------------------------------- */
+#define ADC_COUNT       0
 typedef enum {
-    ADC_NAME_COUNT = 0
+    ADC_NAME_COUNT = ADC_COUNT
 } AdcName_t;
 
+#define DAC_COUNT       0
 typedef enum {
-    DAC_NAME_COUNT = 0
+    DAC_NAME_COUNT = DAC_COUNT
 } DacName_t;
 
 /* ------------------------------------------------------------------------- */

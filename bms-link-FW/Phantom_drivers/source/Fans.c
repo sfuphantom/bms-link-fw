@@ -6,8 +6,8 @@
  */
 
 #include <string.h>
-#include "het.h"
 #include "Fans.h"
+#include "PWM_helpers.h"
 
 /* Compile-time check, works with #defines, enums and consts alike */
 #define FANS_STATIC_ASSERT(name, cond) typedef char name[(cond) ? 1 : -1]
@@ -16,9 +16,12 @@ FANS_STATIC_ASSERT(fans_total_is_multiple_of_module,
 FANS_STATIC_ASSERT(fans_start_duty_in_range,
                    FAN_START_DUTY >= FAN_MIN_DUTY && FAN_START_DUTY <= FAN_MAX_DUTY);
 
-/* WARNING: assumes fan index == HET PWM channel number. If the wiring differs,
- * change this one macro (or point it at a lookup table). */
-#define FAN_PWM_CHANNEL(fanID) (fanID)
+static const PwmWriteName_t fanPwmName[NUMBER_OF_FANS_TOTAL] = {
+    PWM_WRITE_FAN_0,
+    PWM_WRITE_FAN_1,
+};
+FANS_STATIC_ASSERT(fans_pwm_table_matches_total,
+                   (sizeof(fanPwmName) / sizeof(fanPwmName[0])) == NUMBER_OF_FANS_TOTAL);
 
 /* Last duty written, in percent. WARNING: not protected against ISR/task
  * concurrency; wrap writers in a critical section if both contexts use this. */
@@ -39,7 +42,7 @@ bool Fans_SetDuty(const uint8_t fanID, const uint8_t duty)
     if (fanID >= NUMBER_OF_FANS_TOTAL) return false;
 
     const uint8_t safeDuty = clampDuty(duty);
-    pwmSetDuty(FAN_HET_RAM, FAN_PWM_CHANNEL(fanID), safeDuty);
+    pwm_write(fanPwmName[fanID], safeDuty, FAN_PWM_FREQ_HZ);
     FanDuty[fanID] = safeDuty;
     return true;
 }
@@ -91,11 +94,9 @@ void Fans_GetAllDuty(uint8_t out[NUMBER_OF_FANS_TOTAL])
 ///////////////////////////////////////////////////////////
 void Fans_Init(void)
 {
-    const hetSIGNAL_t signal = {FAN_START_DUTY, FAN_PWM_PERIOD_US};
     uint8_t i;
     for (i = 0; i < NUMBER_OF_FANS_TOTAL; i++) {
-        pwmSetSignal(FAN_HET_RAM, FAN_PWM_CHANNEL(i), signal);
-        pwmStart(FAN_HET_RAM, FAN_PWM_CHANNEL(i));
+        pwm_write(fanPwmName[i], FAN_START_DUTY, FAN_PWM_FREQ_HZ);
         FanDuty[i] = FAN_START_DUTY;
     }
 }

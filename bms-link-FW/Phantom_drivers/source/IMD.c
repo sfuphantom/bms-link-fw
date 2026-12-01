@@ -1,6 +1,7 @@
 /*
  * IMD.c
  */
+#include <stddef.h>
 #include <math.h>
 #include "IMD.h"
 #include "PhantomAlgorithms.h"
@@ -9,21 +10,20 @@
 
 
 bool readIMDSignal(float * freq, float * duty){
-    const uint32 C1 = ecapGetCAP1(IMD_ECAP_REG);
-    const uint32 C2 = ecapGetCAP2(IMD_ECAP_REG);
-    const uint32 C3 = ecapGetCAP3(IMD_ECAP_REG);
+    float measuredDuty = 0.0f;
+    float measuredFreq = 0.0f;
 
-    // unsigned subtraction also works if the counter wrapped
-    const uint32 high   = C2 - C1;
-    const uint32 period = C3 - C1;
-
-    if (high == 0u || high >= period){
+    if (!pwm_readDuty(PWM_READ_IMD_IN, &measuredDuty) ||
+        !pwm_readFreq(PWM_READ_IMD_IN, &measuredFreq)){
         return false;
-    };
+    }
 
-    *duty = 100.0f * (float)high / (float)period;
-    *freq = ECAP_COUNTS_PER_SEC  / (float)period;
-
+    if (duty != NULL){
+        *duty = measuredDuty;
+    }
+    if (freq != NULL){
+        *freq = measuredFreq;
+    }
     return true;
 }
 //---------------------------------------------------------------------------------------------

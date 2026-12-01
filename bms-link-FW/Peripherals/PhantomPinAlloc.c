@@ -9,9 +9,13 @@
 #include "PhantomPinAlloc.h"
 #include "Stub_Pins.h"
 
+_Static_assert(ADC_NAME_COUNT == ADC_COUNT, "ADC_COUNT mismatch");
+_Static_assert(DAC_NAME_COUNT == DAC_COUNT, "DAC_COUNT mismatch");
+
 #if BOARD == BOARD_TMS570_HW
 
 #include "can.h"
+#include "het.h"
 
 /* ------------------------------------------------------------------------- */
 /* Pin Capability and Package Info Table (TMS570)                            */
@@ -27,7 +31,8 @@ static const BoardPinEntry_t pinTable[] = {
     { PIN_A7,        { 0 /* TODO */, F_GIO | F_MOSFET } },
     { PIN_SPI3_CS0,  { 0 /* TODO */, F_GIO } },
     { PIN_SPI3_CS5,  { 0 /* TODO */, F_GIO } },
-    { PIN_HET1_0,    { 0 /* TODO */, F_PWM_WRITE } },
+    { PIN_HET1_4,    { 0 /* TODO */, F_PWM_WRITE } },
+    { PIN_HET1_5,    { 0 /* TODO */, F_PWM_WRITE } },
 };
 
 const PinInfo_t * pin_getInfo(const GioPin_t pin)
@@ -138,6 +143,33 @@ CanTxBox_t alloc_canTxBox(const uint32_t hwBox)
     return CAN_TX_NONE;
 }
 
+static const PwmWriteHw_t pwmWriteRows[PWM_WRITE_COUNT] = {
+    [PWM_WRITE_FAN_0] = { 1U, pwm0, PIN_HET1_4 },
+    [PWM_WRITE_FAN_1] = { 1U, pwm1, PIN_HET1_5 },
+};
+_Static_assert((sizeof(pwmWriteRows) / sizeof(pwmWriteRows[0])) == PWM_WRITE_COUNT, "pwmWriteRows count mismatch");
+
+static const PwmReadHw_t pwmReadRows[PWM_READ_COUNT] = {
+    [PWM_READ_IMD_IN] = { 6U, GIO_PIN_NONE },
+};
+_Static_assert((sizeof(pwmReadRows) / sizeof(pwmReadRows[0])) == PWM_READ_COUNT, "pwmReadRows count mismatch");
+
+const PwmWriteHw_t *alloc_pwmWriteHw(const PwmWriteName_t name)
+{
+    if ((size_t)name >= (size_t)PWM_WRITE_COUNT) {
+        return NULL;
+    }
+    return &pwmWriteRows[name];
+}
+
+const PwmReadHw_t *alloc_pwmReadHw(const PwmReadName_t name)
+{
+    if ((size_t)name >= (size_t)PWM_READ_COUNT) {
+        return NULL;
+    }
+    return &pwmReadRows[name];
+}
+
 #elif PRODUCT == PRODUCT_VCU
   #error "VCU pin allocation not implemented"
 #elif PRODUCT == PRODUCT_OTHER
@@ -175,6 +207,38 @@ bool board_selfCheck(void)
         } else {
             if ((info->flags & F_GIO) == 0U) { ok = false; }
             if ((info->flags & (F_RESERVED | F_GND | F_POWER)) != 0U) { ok = false; }
+        }
+    }
+
+    /* Verify PWM write pins have F_PWM_WRITE and do not collide with GIO or each other */
+    {
+        size_t j;
+        for (i = 0; i < (size_t)PWM_WRITE_COUNT; i++) {
+            const GioPin_t pin = pwmWriteRows[i].pin;
+            const PinInfo_t * const info = pin_getInfo(pin);
+            if (info == NULL) {
+                ok = false;
+            } else {
+                if ((info->flags & F_PWM_WRITE) == 0U) { ok = false; }
+                if ((info->flags & (F_RESERVED | F_GND | F_POWER)) != 0U) { ok = false; }
+            }
+            for (j = i + 1U; j < (size_t)PWM_WRITE_COUNT; j++) {
+                if (pwmWriteRows[j].pin == pin) { ok = false; }
+            }
+            for (j = 0; j < (size_t)GIO_READ_COUNT; j++) {
+                if (alloc_gioReadPin((GioReadName_t)j) == pin) { ok = false; }
+            }
+            for (j = 0; j < (size_t)GIO_WRITE_COUNT; j++) {
+                if (alloc_gioWritePin((GioWriteName_t)j) == pin) { ok = false; }
+            }
+        }
+        for (i = 0; i < (size_t)PWM_READ_COUNT; i++) {
+            if ((pwmReadRows[i].ecapInstance < 1U) || (pwmReadRows[i].ecapInstance > 6U)) {
+                ok = false;
+            }
+            for (j = i + 1U; j < (size_t)PWM_READ_COUNT; j++) {
+                if (pwmReadRows[i].ecapInstance == pwmReadRows[j].ecapInstance) { ok = false; }
+            }
         }
     }
 

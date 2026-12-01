@@ -237,15 +237,28 @@ typedef struct {
     uint32_t flags;     /* Capability bitmask (F_*) */
 } PinInfo_t;
 
+typedef struct {
+    uint8_t  hetInstance;   /* 1 = hetRAM1, 2 = hetRAM2 */
+    uint32_t channel;       /* HET PWM channel (pwm0 .. pwm7) */
+    GioPin_t pin;           /* Physical pin for board_selfCheck() */
+} PwmWriteHw_t;
+
+typedef struct {
+    uint8_t  ecapInstance;  /* 1..6 = ecapREG1..ecapREG6 */
+    GioPin_t pin;           /* Physical pin if mapped to GioPin_t, else GIO_PIN_NONE */
+} PwmReadHw_t;
+
 /* Physical lookup functions for stubs */
-GioPin_t       alloc_gioReadPin(const GioReadName_t name);
-GioPin_t       alloc_gioWritePin(const GioWriteName_t name);
-GioReadName_t  alloc_gioReadName(const GioPin_t pin);
-uint32_t       alloc_canRxHwBox(const CanRxBox_t box);
-uint32_t       alloc_canTxHwBox(const CanTxBox_t box);
-CanRxBox_t     alloc_canRxBox(const uint32_t hwBox);
-CanTxBox_t     alloc_canTxBox(const uint32_t hwBox);
-const PinInfo_t * pin_getInfo(const GioPin_t pin);
+GioPin_t            alloc_gioReadPin(const GioReadName_t name);
+GioPin_t            alloc_gioWritePin(const GioWriteName_t name);
+GioReadName_t       alloc_gioReadName(const GioPin_t pin);
+const PwmWriteHw_t *alloc_pwmWriteHw(const PwmWriteName_t name);
+const PwmReadHw_t  *alloc_pwmReadHw(const PwmReadName_t name);
+uint32_t            alloc_canRxHwBox(const CanRxBox_t box);
+uint32_t            alloc_canTxHwBox(const CanTxBox_t box);
+CanRxBox_t          alloc_canRxBox(const uint32_t hwBox);
+CanTxBox_t          alloc_canTxBox(const uint32_t hwBox);
+const PinInfo_t    *pin_getInfo(const GioPin_t pin);
 
 #elif BOARD == BOARD_STM32_HW
   #error "STM32 Stub_Pins not implemented"

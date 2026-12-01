@@ -10,30 +10,14 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "het.h"
 #include "BatteryModule.h"
 #include "FullBattery_Hardware.h"
-
-/* ---- Hardware selection: which HET block drives the fans (1 or 2) ---- */
-#define FANS_HET_INSTANCE 1
-
-#if FANS_HET_INSTANCE == 1
-    #define FAN_HET_REG  hetREG1
-    #define FAN_HET_RAM  hetRAM1
-    #define FAN_HET_PORT hetPORT1
-#elif FANS_HET_INSTANCE == 2
-    #define FAN_HET_REG  hetREG2
-    #define FAN_HET_RAM  hetRAM2
-    #define FAN_HET_PORT hetPORT2
-#else
-    #error "FANS_HET_INSTANCE must be 1 or 2"
-#endif
 
 /* ---- Tuning ---- */
 #define FAN_MAX_DUTY      (95u)     /* percent */
 #define FAN_MIN_DUTY      (5u)      /* percent */
 #define FAN_START_DUTY    (95u)     /* percent, applied at init */
-#define FAN_PWM_PERIOD_US (40.0)    /* 25 kHz, the standard 4-wire fan PWM frequency */
+#define FAN_PWM_FREQ_HZ   (25000u)  /* 25 kHz (40 us period), the standard 4-wire fan PWM frequency */
 
 /* WARNING: placeholder value. Set this to the measured current of ONE fan at 100% duty. */
 #define FAN_CURRENT_AT_100_A (1.0f)
