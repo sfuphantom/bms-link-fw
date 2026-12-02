@@ -11,21 +11,21 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "PhantomAlgorithms.h"
+#include "Timer_stubs.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 // -----------------------------------------
-// Time units. One tick = 1 / RTI_CLOCK_MEG_HZ microseconds.
+// Time units. One tick = 1 / TIMER_CLOCK_MHZ microseconds.
 // -----------------------------------------
-#define RTI_CLOCK_MEG_HZ    40U     // 40 MHz
-#define TICKS_PER_US        (RTI_CLOCK_MEG_HZ)
+#define TICKS_PER_US        (TIMER_CLOCK_MHZ)
 #define US_PER_MS            1E3
 #define US_PER_SEC           1E6
 #define US_PER_MIN           6E7
 
-typedef uint64_t ticks_t;           // 64 bit: the 32 bit RTI counter + an overflow count
+typedef uint64_t ticks_t;           // 64 bit: 32 bit hardware counter + an overflow count
 
 
 // Work for constants and variables. The argument is cast first, so there is no 32 bit overflow.
@@ -44,7 +44,7 @@ ticks_t ticks_make(const uint32_t min, const uint32_t sec, const  uint32_t ms, c
 // -----------------------------------------
 // Clock
 // -----------------------------------------
-void    initPhantomTimers(void);    // call once, after rtiInit()
+void    initPhantomTimers(void);    // call once, after timerHw_init()
 ticks_t getNow_tick(void);
 
 ticks_t timer_tic_tick(void);                   // same as getNow_tick, reads better in pairs

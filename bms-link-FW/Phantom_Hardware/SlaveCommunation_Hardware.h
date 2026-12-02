@@ -9,7 +9,6 @@
 #define PHANTOM_DRIVERS_INCLUDE_SLAVECOMMUNATION_HARDWARE_H_
 #include <stdint.h>
 #include <stdbool.h>
-#include "hal_stdtypes.h"
 
 
 #include "BatteryCell_Hardware.h"

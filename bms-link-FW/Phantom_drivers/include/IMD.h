@@ -7,17 +7,12 @@
 #ifndef SOURCE_IMD_H_
 #define SOURCE_IMD_H_
 
-#include "sys_common.h"
-#include "ecap.h"
-#include "system.h"
+#include <stdint.h>
+#include <stdbool.h>
+#include "PWM_helpers.h"
 #include "IMD_hardware.h"       // IMD limits, windows and datasheet values live here
 #include "PhantomTimers.h"
 
-//---------------------------------------------------------------------------------------------------------
-#define IMD_ECAP_REG            ecapREG6
-#define ECAP_COUNTS_PER_SEC     ((float)(VCLK4_FREQ * 1E6))
-#define VALID_FLAG_MASK         0x00FF
-#define VALID_FLAG_VAL          0x000E
 //---------------------------------------------------------------------------------------------------------
 bool readIMDSignal(float * freq, float * duty);
 void IMD_init();

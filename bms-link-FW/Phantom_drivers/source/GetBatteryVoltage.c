@@ -14,7 +14,6 @@
 #include "GetBatteryVoltage.h"
 
 #if USE_HV_BOARD
-// #include "spi.h"
 #include "SPI_helpers.h"
 #else
 #include "SlaveCommunation_Hardware.h"
