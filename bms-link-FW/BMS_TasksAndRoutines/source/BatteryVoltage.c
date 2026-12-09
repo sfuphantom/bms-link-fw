@@ -17,8 +17,8 @@
 // #include "spi.h"
 #include "SPI_helpers.h"
 #else
-#include "SlaveCommunation_Hardware.h"
-#include "SlaveCommunation_Functions.h"
+#include "SlaveCommunication_Hardware.h"
+#include "SlaveCommunication_Functions.h"
 #endif
 
 #include "FullBattery_Hardware.h"

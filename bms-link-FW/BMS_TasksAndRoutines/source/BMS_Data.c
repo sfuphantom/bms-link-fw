@@ -36,7 +36,7 @@
 #include <stdbool.h>
 #include "string.h"
 
-//#include "SlaveCommunation_Hardware.h"
+//#include "SlaveCommunication_Hardware.h"
 #include "FullBattery_Hardware.h"
 #include "IMD_hardware.h"
 
@@ -279,8 +279,8 @@ const float* Cell_GetResReadPtr(const uint8_t index){
 const float* Cell_GetSOCReadPtr(const uint8_t index){
     return CellData.CellSOC[index];
 }
-const float* Cell_GetBalancePWMsReadPtr(void){
-    return CellData.BalancePWM;
+const bool* Cell_GetDrainReadPtr(void){
+    return CellData.Drain;
 }
 const CellData_t* Cell_GetDataPtr(void){
     return &CellData;
@@ -296,8 +296,8 @@ float* Cell_GetVoltWritePtr(void){
 float* Thermistor_GetWritePtr(void){
     return (float*)getRowBufWritePrt(thermistors, sizeof(float)*NUMBER_OF_THERMISTORS_TOTAL, NUMBER_OF_TEMP_SAMPLES_SAVED);
 }
-float* Cell_GetBalancePWMsWritePtr(void){
-    return CellData.BalancePWM;
+bool* Cell_GetDrainWritePtr(void){
+    return CellData.Drain;
 }
 float* Cell_GetResWritePtr(void){
     return (float*)getRowBufWritePrt(CellData.CellRes, sizeof(float)*NUMBER_OF_CELLS_SERIES, NUMBER_OF_RES_SAMPLES_SAVED);
@@ -347,20 +347,20 @@ void Cell_GetSOC(float* const CellSOC){
 }
 
 //----------------------------------------------------------------------------------------------------
-void Cell_SetBalancePWM(const float* BalancePWM){
+void Cell_SetDrain(const bool* Drain){
     /* sizeof() on the array itself so the copy length can't drift out of sync. */
-    memcpy(CellData.BalancePWM, BalancePWM, sizeof(CellData.BalancePWM));
+    memcpy(CellData.Drain, Drain, sizeof(CellData.Drain));
 }
 
-void Cell_GetBalancePWM(float* const BalancePWM){
-    memcpy(BalancePWM, CellData.BalancePWM, sizeof(CellData.BalancePWM));
+void Cell_GetDrain(bool* const Drain){
+    memcpy(Drain, CellData.Drain, sizeof(CellData.Drain));
 }
-#warning "Cell_SetBalancePWM()/Cell_GetBalancePWM() do not bounds-check cellIndex - an index >= NUMBER_OF_CELLS_SERIES reads/writes past BalancePWM[]."
-void Cell_SetBalancePWM_signal(const uint8_t cellIndex, const float duty){
-    CellData.BalancePWM[cellIndex] = duty;
+#warning "Cell_SetDrain_signal()/Cell_GetDrain_signal() do not bounds-check cellIndex - an index >= NUMBER_OF_CELLS_SERIES reads/writes past Drain[]."
+void Cell_SetDrain_signal(const uint8_t cellIndex, const bool drain){
+    CellData.Drain[cellIndex] = drain;
 }
-float Cell_GetBalancePWM_signal(const uint8_t cellIndex){
-    return CellData.BalancePWM[cellIndex];
+bool Cell_GetDrain_signal(const uint8_t cellIndex){
+    return CellData.Drain[cellIndex];
 }
 
 //----------------------------------------------------------------------------------------------------

@@ -92,11 +92,109 @@
                             <targetPlatform id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.targetPlatformDebug" name="Platform" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.targetPlatformDebug"/>
                             <tool id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.938569061" name="ARM Compiler" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487">
                                 <option id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.PLAIN_CHAR.47071715" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.PLAIN_CHAR" value="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.PLAIN_CHAR.unsigned" valueType="enumerated"/>
+                                <option id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.INCLUDE_PATH.1433179851" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.INCLUDE_PATH" valueType="includePath">
+                                    <listOptionValue value="${PROJECT_ROOT}"/>
+                                    <listOptionValue value="C:\ti\Hercules\F021 Flash API\02.01.01\source"/>
+                                    <listOptionValue value="C:\ti\Hercules\F021 Flash API\02.01.01\include"/>
+                                    <listOptionValue value="${CG_TOOL_ROOT}/include"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/Phantom_Hardware"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/Phantom_Hardware/Extrenal"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/BMS_Master/include"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/BMS_Master/source"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/Phantom_drivers/include"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/Phantom_drivers/source"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/Test"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/BMS_TasksAndRoutines/source"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/BMS_TasksAndRoutines/include"/>
+                                </option>
                             </tool>
                             <tool id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.linkerDebug.855627353" name="ARM Linker" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.linkerDebug.1660692174"/>
                             <tool id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.hex.1445468240" name="ARM Hex Utility" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.hex.1386369647"/>
                         </toolChain>
                     </folderInfo>
+                    <folderInfo id="com.ti.ccstudio.buildDefinitions.TMS470.Debug.2065220074.BMS_TasksAndRoutines/include" name="include" resourcePath="BMS_TasksAndRoutines/include">
+                        <toolChain id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.DebugToolchain.1670533686" name="TI Build Tools" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.DebugToolchain" unusedChildren="">
+                            <option id="com.ti.ccstudio.buildDefinitions.core.OPT_TAGS.971478736.873616574" superClass="com.ti.ccstudio.buildDefinitions.core.OPT_TAGS.971478736"/>
+                            <option id="com.ti.ccstudio.buildDefinitions.core.OPT_CODEGEN_VERSION.1701202498.966081847" superClass="com.ti.ccstudio.buildDefinitions.core.OPT_CODEGEN_VERSION.1701202498"/>
+                            <targetPlatform id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.targetPlatformDebug" name="Platform" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.targetPlatformDebug"/>
+                            <tool id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.1851746824" name="ARM Compiler" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487">
+                                <option id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.INCLUDE_PATH.1511805174" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.INCLUDE_PATH" valueType="includePath">
+                                    <listOptionValue value="${PROJECT_ROOT}"/>
+                                    <listOptionValue value="C:\ti\Hercules\F021 Flash API\02.01.01\source"/>
+                                    <listOptionValue value="C:\ti\Hercules\F021 Flash API\02.01.01\include"/>
+                                    <listOptionValue value="${CG_TOOL_ROOT}/include"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/BMS_Master/include"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/BMS_Master/source"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/Phantom_drivers/include"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/Phantom_drivers/source"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/Test"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/Phantom_Hardware"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/Phantom_Hardware/Extrenal"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/BMS_TasksAndRoutines//include"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/BMS_TasksAndRoutines/source"/>
+                                </option>
+                            </tool>
+                            <tool id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.linkerDebug.377026298" name="ARM Linker" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.linkerDebug.1660692174"/>
+                            <tool id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.hex.1732164705" name="ARM Hex Utility" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.hex.1386369647"/>
+                        </toolChain>
+                    </folderInfo>
+                    <fileInfo id="com.ti.ccstudio.buildDefinitions.TMS470.Debug.2065220074.BMS_TasksAndRoutines/source/BMS_Data.c" name="BMS_Data.c" rcbsApplicability="disable" resourcePath="BMS_TasksAndRoutines/source/BMS_Data.c" toolsToInvoke="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487.1705427399">
+                        <tool id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487.1705427399" name="ARM Compiler" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487">
+                            <option id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.INCLUDE_PATH.652038857" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.INCLUDE_PATH" valueType="includePath">
+                                <listOptionValue value="${PROJECT_ROOT}"/>
+                                <listOptionValue value="C:\ti\Hercules\F021 Flash API\02.01.01\source"/>
+                                <listOptionValue value="C:\ti\Hercules\F021 Flash API\02.01.01\include"/>
+                                <listOptionValue value="${CG_TOOL_ROOT}/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/BMS_Master/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/BMS_Master/source"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_drivers/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_drivers/source"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Test"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_Hardware"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_Hardware/Extrenal"/>
+                                <listOptionValue value="C:/Users/tanjo/OneDrive - Simon Fraser University (1sfu)/Desktop/ENSC/Phantom/bms-link-fw/bms-link-FW/BMS_TasksAndRoutines/include"/>
+                                <listOptionValue value="C:/Users/tanjo/OneDrive - Simon Fraser University (1sfu)/Desktop/ENSC/Phantom/bms-link-fw/bms-link-FW/BMS_TasksAndRoutines/source"/>
+                            </option>
+                        </tool>
+                    </fileInfo>
+                    <fileInfo id="com.ti.ccstudio.buildDefinitions.TMS470.Debug.2065220074.BMS_TasksAndRoutines/source/Balance.c" name="Balance.c" rcbsApplicability="disable" resourcePath="BMS_TasksAndRoutines/source/Balance.c" toolsToInvoke="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487.458093073">
+                        <tool id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487.458093073" name="ARM Compiler" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487">
+                            <option id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.INCLUDE_PATH.1163853419" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.INCLUDE_PATH" valueType="includePath">
+                                <listOptionValue value="${PROJECT_ROOT}"/>
+                                <listOptionValue value="C:\ti\Hercules\F021 Flash API\02.01.01\source"/>
+                                <listOptionValue value="C:\ti\Hercules\F021 Flash API\02.01.01\include"/>
+                                <listOptionValue value="${CG_TOOL_ROOT}/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/BMS_Master/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/BMS_Master/source"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_drivers/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_drivers/source"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Test"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_Hardware"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_Hardware/Extrenal"/>
+                                <listOptionValue value="${PROJECT_ROOT}/BMS_TasksAndRoutines/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/BMS_TasksAndRoutines/source"/>
+                            </option>
+                        </tool>
+                    </fileInfo>
+                    <fileInfo id="com.ti.ccstudio.buildDefinitions.TMS470.Debug.2065220074.BMS_TasksAndRoutines/source/BMS_Routines.c" name="BMS_Routines.c" rcbsApplicability="disable" resourcePath="BMS_TasksAndRoutines/source/BMS_Routines.c" toolsToInvoke="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487.411160842">
+                        <tool id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487.411160842" name="ARM Compiler" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.exe.compilerDebug.443487487">
+                            <option id="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.INCLUDE_PATH.571381144" superClass="com.ti.ccstudio.buildDefinitions.TMS470_18.12.compilerID.INCLUDE_PATH" valueType="includePath">
+                                <listOptionValue value="${PROJECT_ROOT}"/>
+                                <listOptionValue value="C:\ti\Hercules\F021 Flash API\02.01.01\source"/>
+                                <listOptionValue value="C:\ti\Hercules\F021 Flash API\02.01.01\include"/>
+                                <listOptionValue value="${CG_TOOL_ROOT}/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/BMS_Master/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/BMS_Master/source"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_drivers/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_drivers/source"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Test"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_Hardware"/>
+                                <listOptionValue value="${PROJECT_ROOT}/Phantom_Hardware/Extrenal"/>
+                                <listOptionValue value="${PROJECT_ROOT}/BMS_TasksAndRoutines/include"/>
+                                <listOptionValue value="${PROJECT_ROOT}/BMS_TasksAndRoutines/source"/>
+                            </option>
+                        </tool>
+                    </fileInfo>
                     <sourceEntries>
                         <entry excluding="BMS_Master/source/sys_link.cmd|Test/SlaveCommunations_main.c|Test/GIO_main.c|BMS_Master/source/charger_can.c|BMS_Master/source/vcu_can.c|BMS_Master/source/sys_main.c" flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name=""/>
                     </sourceEntries>

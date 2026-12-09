@@ -1,5 +1,5 @@
 /*
- * SlaveCommunation_Functions.c
+ * SlaveCommunication_Functions.c
  *
  *  Created on: Jun 7, 2026
  *      Author: tanjo
@@ -10,12 +10,13 @@
 #include <stdbool.h>
 #include "string.h"
 #include "ltc6811_commands.h"
-#include "SlaveCommunation_Hardware.h"
+#include "SlaveCommunication_Hardware.h"
 #include "SPI_helpers.h"
 #include "SlaveCommunication_Drivers.h"
-#include "SlaveCommunation_Functions.h"
+#include "SlaveCommunication_Functions.h"
 #include "PhantomAlgorithms.h"
 #include "PhantomTimers.h"
+#include <math.h>
 
 static ConfigReg_t ConfigRegData[NUMBER_OF_SLAVE_BOARDS_TOTAL];         // what is written next
 static ConfigReg_t ConfigRegWritten[NUMBER_OF_SLAVE_BOARDS_TOTAL];      // what was written last
@@ -36,7 +37,9 @@ static float Slave_ADC2Volt(const uint16_t ADCVaule){
 static void ADC2Volts_arr(const uint16_t ADCVaule_in[], float Volts_out[], const size_t NumberOfElements){
     size_t i;
     for(i=0;i<NumberOfElements;i++){
-        Volts_out[i] = Slave_ADC2Volt(ADCVaule_in[i]);
+        Volts_out[i] =  ADCVaule_in[i] != SPI_DUMMY_U16 ? 
+                        Slave_ADC2Volt(ADCVaule_in[i])  : 
+                        NAN;
     }
 }
 float Slave_ADC2Celsius(const uint16_t ADC){
@@ -292,6 +295,19 @@ void SetAllConfig_DCC(const uint16_t DCC){
     for(i=0; i<NUMBER_OF_SLAVE_BOARDS_TOTAL; i++){
          Config_setDCC(&ConfigRegData[i], DCC);
     }
+}
+
+void setDCC_BoolArray(const bool* drain){
+    for(uint8_t i=0; i<NUMBER_OF_SLAVE_BOARDS_TOTAL; i++){
+        uint16_t DCC = 0;
+        for(uint8_t j=0; j<CELLS_PER_SLAVE_BOARD; j++){
+            if(*drain){
+                BIT_SET(DCC,j);
+            }
+            drain++;
+        }
+        Config_setDCC(&ConfigRegData[i], DCC);
+    }  
 }
 void ReadConfig_gpio(uint8_t * const gpio){
     uint8_t i;

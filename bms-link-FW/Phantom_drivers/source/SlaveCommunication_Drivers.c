@@ -8,7 +8,7 @@ Author: Tanjosh Sidhu
 #include "SPI_helpers.h"
 #include "GIO_helpers.h"
 #include "SlaveCommunication_Drivers.h"
-#include "SlaveCommunation_Hardware.h"
+#include "SlaveCommunication_Hardware.h"
 #include "ltc6811_commands.h"
 #include "PhantomAlgorithms.h"
 #include "PhantomTimers.h"

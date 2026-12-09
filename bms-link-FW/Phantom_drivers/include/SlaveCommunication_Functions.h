@@ -1,18 +1,18 @@
 /*
- * SlaveCommunation_Functions.h
+ * SlaveCommunication_Functions.h
  *
  *  Created on: Jun 7, 2026
  *      Author: tanjo
  */
 
-#ifndef PHANTOM_DRIVERS_INCLUDE_SLAVECOMMUNATION_FUNCTIONS_H_
-#define PHANTOM_DRIVERS_INCLUDE_SLAVECOMMUNATION_FUNCTIONS_H_
+#ifndef PHANTOM_DRIVERS_INCLUDE_SlaveCommunication_FUNCTIONS_H_
+#define PHANTOM_DRIVERS_INCLUDE_SlaveCommunication_FUNCTIONS_H_
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include "string.h"
 #include "ltc6811_commands.h"
-#include "SlaveCommunation_Hardware.h"
+#include "SlaveCommunication_Hardware.h"
 #include "FullBattery_Hardware.h"
 #include "BatteryCell_Hardware.h"
 #include "SlaveCommunication_Drivers.h"
@@ -211,4 +211,4 @@ SlaveStatus_t MeasureAUXVoltage(float * const GPIO_Data, const size_t NumberOfRe
 float Slave_ADC2Celsius(const uint16_t ADC);
 float Slave_SC_ADC2Volt(const uint16_t ADC_Word);
 
-#endif /* PHANTOM_DRIVERS_INCLUDE_SLAVECOMMUNATION_FUNCTIONS_H_ */
+#endif /* PHANTOM_DRIVERS_INCLUDE_SlaveCommunication_FUNCTIONS_H_ */

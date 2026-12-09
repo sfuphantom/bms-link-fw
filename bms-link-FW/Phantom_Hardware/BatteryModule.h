@@ -31,7 +31,7 @@
 #define PHANTOM_HARDWARE_BATTERYMODULE_H_
 
 #include "BatteryCell_P_Group_Hardware.h"
-#include "SlaveCommunation_Hardware.h"
+#include "SlaveCommunication_Hardware.h"
 
 
 //////////////////////////////////////////////////////////////

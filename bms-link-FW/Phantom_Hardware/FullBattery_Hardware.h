@@ -34,7 +34,7 @@
 #ifndef PHANTOM_HARDWARE_FULLBATTERY_HARDWARE_H_
 #define PHANTOM_HARDWARE_FULLBATTERY_HARDWARE_H_
 
-//#include "SlaveCommunation_Hardware.h"
+//#include "SlaveCommunication_Hardware.h"
 #include "BatteryModule.h"
 
 //////////////////////////////////////////////////////////////

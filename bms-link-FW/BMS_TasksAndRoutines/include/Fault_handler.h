@@ -10,7 +10,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "SlaveCommunation_Hardware.h"
+#include "SlaveCommunication_Hardware.h"
 #include "IMD_hardware.h"
 
 //--------------------------------------------------------------------------

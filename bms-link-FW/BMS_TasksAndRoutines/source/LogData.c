@@ -10,8 +10,8 @@
 #include <math.h>
 #include <string.h>
 
-#include "SlaveCommunation_Hardware.h"
-#include "SlaveCommunation_Functions.h"
+#include "SlaveCommunication_Hardware.h"
+#include "SlaveCommunication_Functions.h"
 #include "BatteryCell_Hardware.h"
 #include "FullBattery_Hardware.h"
 #include "BMS_Data.h"

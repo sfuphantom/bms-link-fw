@@ -12,7 +12,7 @@
 #include "Can_Helpers.h"
 
 #include "IMD_hardware.h"
-#include "SlaveCommunation_Hardware.h"
+#include "SlaveCommunication_Hardware.h"
 
 #define FAULT_CAN_BYTES     8
 

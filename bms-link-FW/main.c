@@ -10,7 +10,7 @@
 #include "BMS_Data.h"
 #include "Fault_handler.h"
 
-#include "SlaveCommunation_Functions.h"
+#include "SlaveCommunication_Functions.h"
 
 #include "rti.h"
 #include "het.h"
@@ -55,8 +55,8 @@ void main(void)
     volatile ticks_t tic, toc;
     volatile int i;
     volatile TimingStats_t MeasureCellVoltageStats, CheckSlaveFlagsStats, SetBalanceRateStats;
-    Periodic_t debug_tick = { ticks_make(0,1,0,0,0), 0};
-    volatile float avgCellVolt;
+    Periodic_t debug_tick = { ticks_make(0,2.9,0,0,0), 0};
+    volatile float avgCellVolt, BatVolt;
 
     while(1){
         restart_BMS_system();
@@ -67,6 +67,7 @@ void main(void)
                 uint16_t DCC[NUMBER_OF_SLAVE_BOARDS_TOTAL];
                 ReadConfig_DCC(DCC);
                 avgCellVolt = Cell_GetAvgVolt();
+                BatVolt = Pack_GetVolt();
 //                MeasureCellVoltageStats = BMSTask[0].stats;
 //                SetBalanceRateStats = BMSTask[1].stats;
 //                CheckSlaveFlagsStats = BMSTask[2].stats;
