@@ -17,7 +17,7 @@
 #include "sci.h"
 #include "gio.h"
 
-#include "SlaveCommunation_Functions.h"
+#include "SlaveCommunication_Functions.h"
 #include "BMS_Data.h"
 #include "Charger.h"
 #include "Fans.h"

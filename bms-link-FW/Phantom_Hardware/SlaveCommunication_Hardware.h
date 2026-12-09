@@ -1,12 +1,12 @@
 /*
- * SlaveCommunation_Hardware.h
+ * SlaveCommunication_Hardware.h
  *
  *  Created on: Jun 16, 2026
  *      Author: tanjo
  */
 
-#ifndef PHANTOM_DRIVERS_INCLUDE_SLAVECOMMUNATION_HARDWARE_H_
-#define PHANTOM_DRIVERS_INCLUDE_SLAVECOMMUNATION_HARDWARE_H_
+#ifndef PHANTOM_DRIVERS_INCLUDE_SlaveCommunication_HARDWARE_H_
+#define PHANTOM_DRIVERS_INCLUDE_SlaveCommunication_HARDWARE_H_
 #include <stdint.h>
 #include <stdbool.h>
 #include "hal_stdtypes.h"
@@ -82,4 +82,4 @@ typedef enum {
     NUM_SLAVE_FAULTS
 } Slave_Faults;
 
-#endif /* PHANTOM_DRIVERS_INCLUDE_SLAVECOMMUNATION_HARDWARE_H_ */
+#endif /* PHANTOM_DRIVERS_INCLUDE_SlaveCommunication_HARDWARE_H_ */

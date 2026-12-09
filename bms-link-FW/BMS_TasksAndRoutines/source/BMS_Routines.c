@@ -7,8 +7,8 @@
 
 #include "SPI_helpers.h"
 #include "SlaveCommunication_Drivers.h"
-#include "SlaveCommunation_Functions.h"
-#include "SlaveCommunation_Hardware.h"
+#include "SlaveCommunication_Functions.h"
+#include "SlaveCommunication_Hardware.h"
 #include "BMS_Routines.h"
 
 #include "Can_Helpers.h"
@@ -65,21 +65,17 @@ RoutineResult_t SetBalanceRate_Routine(uint8_t * const step)
     (void)step;
 
     // Balance only while charging and with no fault. Otherwise make sure every DCC bit is off.
+    bool drain[NUMBER_OF_SLAVE_BOARDS_TOTAL];
     if (BMS_GetState() == BMS_CHARGING && !Fault_Any()) {
-        float * const balancePWMs = Cell_GetBalancePWMsWritePtr();
         const float * const allCellVolts = Cell_GetVoltReadPtr(0);
-        const float minCellVolt = Cell_GetMinVolt();
-        uint16_t balanceDCC[NUMBER_OF_SLAVE_BOARDS_TOTAL];
-        float slaveBoardTemp[NUMBER_OF_SLAVE_BOARDS_TOTAL];
-
-        getStatus_BoardTempC(slaveBoardTemp);
-        Balance_Update(allCellVolts, minCellVolt, slaveBoardTemp, balancePWMs, balanceDCC);
-        SetConfig_DCC(balanceDCC);
+        Balance_Update(allCellVolts, drain);
     }
     else {
-        SetAllConfig_DCC(0);
+        memset(drain, 0, NUMBER_OF_CELLS_SERIES * sizeof(drain[0]));
     }
 
+    Cell_SetDrain(drain);
+    setDCC_BoolArray(drain);
     return fromSlave(Write_CFGR());
 }
 

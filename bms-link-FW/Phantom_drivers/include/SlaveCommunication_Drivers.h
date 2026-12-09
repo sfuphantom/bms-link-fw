@@ -7,7 +7,7 @@ Author: Tanjosh Sidhu
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include "SlaveCommunation_Hardware.h"
+#include "SlaveCommunication_Hardware.h"
 #include "PhantomAlgorithms.h"
 #include "PhantomTimers.h"
 #include "SPI_helpers.h"
