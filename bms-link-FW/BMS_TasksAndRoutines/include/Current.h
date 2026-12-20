@@ -1,15 +1,12 @@
 /*
- * GetCurrent.h
- *
- *  Created on: Sep 13, 2026
- *      Author: tanjo
+ * Current.h - owns the pack current sample. Positive = charging, negative = discharging.
  */
-
-#ifndef PHANTOM_DRIVERS_INCLUDE_GETCURRENT_H_
-#define PHANTOM_DRIVERS_INCLUDE_GETCURRENT_H_
+#ifndef PHANTOM_DRIVERS_INCLUDE_CURRENT_H_
+#define PHANTOM_DRIVERS_INCLUDE_CURRENT_H_
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "Phantom_samples.h"
 
 // 0 = estimate from charger / inverter / fan currents (current hardware)
 // 1 = real pack current sensor (future). Can be set from the build flags.
@@ -17,17 +14,18 @@
 #define USE_CURRENT_SENSOR      0
 #endif
 
-// Compressed format: signed, 0.002 A per count (range about +/-65.5 A)
-#define CURRENT2SAVED_SCALE     (500.0f)
-
 #if USE_CURRENT_SENSOR
 float ReadCurrentSensor_A(void);        // TODO: write this (driver for the real sensor)
 #endif
 
-// Raw measurement, amps. Positive = charging, negative = discharging.
-float MeasureCurrent(void);
+// Compressed: int16, amps * SCALE_CURRENT. Keep the scale the same in uart_receiver.py
+#define SCALE_CURRENT                   10.0f
+#define PACK_CURRENT_COMPRESSED_BYTES   (sizeof(int16_t))
 
-// float amps -> compressed (rounded, saturated to int16, NaN -> 0)
-int16_t CompressCurrent(float amps);
+void    Current_Init(void);
+void    Current_Measure(void);          // stores a new sample
+float   Current_Get(void);
+ticks_t Current_GetTicks(void);
+size_t  Current_Compress(uint8_t * const buf, const size_t cap);
 
-#endif /* PHANTOM_DRIVERS_INCLUDE_GETCURRENT_H_ */
+#endif /* PHANTOM_DRIVERS_INCLUDE_CURRENT_H_ */

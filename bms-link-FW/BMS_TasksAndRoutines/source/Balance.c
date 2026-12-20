@@ -8,43 +8,49 @@
 #include <string.h>
 #include <math.h>
 #include "Balance.h"
+#include "PhantomAlgorithms.h"
 
 //////////////////////////////////////////////////////////////////////////////////////////
-void Balance_Update(const float *cellVolts, bool *drain){
-    if(arr_f_anyNaN(cellVolts, NUMBER_OF_CELLS_SERIES)){
-        memset(drain, 0, NUMBER_OF_CELLS_SERIES * sizeof(drain[0]));
+static bool drainState[NUMBER_OF_CELLS_SERIES];     // last result, the hysteresis needs it
+
+void Balance_Init(void){
+    arr_bool_fill(drainState, ARRAY_LEN(drainState), false);
+}
+
+void Balance_Update(const float * const cellVolts, const bool allowBalance){
+    float minCellVolt;
+
+    if(!allowBalance || arr_f_anyNaN(cellVolts, NUMBER_OF_CELLS_SERIES)){
+        arr_bool_fill(drainState, ARRAY_LEN(drainState), false);
         return;
     }
-
-    float minCellVolt;
     arr_f_min(cellVolts, NUMBER_OF_CELLS_SERIES, &minCellVolt, NULL);
 
     for(uint8_t cell = 0; cell < NUMBER_OF_CELLS_SERIES; cell++){
-        const float above = cellVolts[cell] - minCellVolt;
+        const float volts = cellVolts[cell];
+        const float above = volts - minCellVolt;
 
-        const bool turnOn  = cellVolts[cell] > BALANCE_TARGET_VOLTS
+        const bool turnOn  = volts > BALANCE_TARGET_VOLTS
                           || above >= BALANCE_LEAD_ON_V;
 
-        const bool turnOff = cellVolts[cell] <= BALANCE_TARGET_VOLTS - BALANCE_TARGET_HYST_V
+        const bool turnOff = volts <= BALANCE_TARGET_VOLTS - BALANCE_TARGET_HYST_V
                           && above <= BALANCE_LEAD_ON_V - BALANCE_LEAD_HYST_V;
 
         if(turnOn)
-            drain[cell] = true;
+            drainState[cell] = true;
         else if(turnOff)
-            drain[cell] = false;
+            drainState[cell] = false;
         // else: inside a hysteresis band, keep the last state
     }
 }
 
-//////////////////////////////////////////////////////////////////////////////////////////
-float Balance_GetDrainAmps(const float *cellVolts, const bool *drain){
+void Balance_GetDrain(bool * const drain){
+    memcpy(drain, drainState, sizeof(drainState));
+}
 
-    float totalAmps = 0.0f;
-    for(uint8_t cell = 0; cell < NUMBER_OF_CELLS_SERIES; cell++){
-        if(drain[cell])
-            totalAmps += cellVolts[cell] / DRAIN_OHMS;
-    }
-    return totalAmps;
+size_t Balance_Compress(uint8_t * const buf, const size_t cap){
+    //buf[((NUMBER_OF_CELLS_SERIES+7)/8)]
+
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -61,15 +67,14 @@ static float VoltsLimitAmps(const float maxCellVolt){
     return holdAmps * (1.0f - over / BALANCE_OVERSHOOT_STOP_V);
 }
 
-// The limit is the measured charger current plus a delta towards the voltage limit, at most one ramp step up.
+// The charger measured current plus a delta towards the voltage limit, at most one ramp step up.
 // Being based on what the charger really gives, there is no integrator that can wind up.
-float Balance_GetMaxChargeAmps(const float maxCellVolt, const float chargerAmps){
+float Balance_GetCurrentStep_A(const float maxCellVolt, const float chargerAmps){
 
     if(isnan(maxCellVolt) || isnan(chargerAmps))
-        return 0.0f;    // can't see the cells or the charger: don't charge
+        return -MAX_CHARGE_AMPS;    // can't see the cells or the charger: don't charge
 
     const float nowAmps = (float)clampValue(chargerAmps, 0.0, MAX_CHARGE_AMPS);
-    const float delta = MIN_VAL(VoltsLimitAmps(maxCellVolt) - nowAmps, BALANCE_CHARGE_RAMP_AMPS);
 
-    return (float)clampValue(nowAmps + delta, 0.0, MAX_CHARGE_AMPS);
+    return MIN_VAL(VoltsLimitAmps(maxCellVolt) - nowAmps, BALANCE_CHARGE_RAMP_AMPS);
 }

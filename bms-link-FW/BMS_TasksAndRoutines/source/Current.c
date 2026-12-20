@@ -1,35 +1,35 @@
 /*
- * GetCurrent.c
- *
- *  Created on: Sep 15, 2026
- *      Author: tanjo
+ * Current.c
  */
-
-#include <math.h>
-#include <stdint.h>
-#include <stdbool.h>
-#include "GetCurrent.h"
+#include "Current.h"
 #include "FullBattery_Hardware.h"
-#include "BMS_Data.h"
+#include "PhantomAlgorithms.h"
+#if !USE_CURRENT_SENSOR
+#include "Charger.h"
+#include "Fans.h"
+#endif
 
-#warning Compressed current range is only +/-65.5 A at this scale. Check it against the maximum pack current.
+static Sample_t packCurrent;
 
-float MeasureCurrent(void){
+void Current_Init(void){
+    Sample_Init(&packCurrent);
+}
+
+void Current_Measure(void){
 #if USE_CURRENT_SENSOR
-    return ReadCurrentSensor_A();
+    Sample_Set(&packCurrent, ReadCurrentSensor_A());
 #else
 #warning Current is ESTIMATED, not measured. Switch USE_CURRENT_SENSOR to 1 once a sensor exists.
-#warning The three functions below were commented out in the old code. Confirm they exist (CalcFanCurrent_Estimte may be a typo) and the sign convention is right.
-    return GetChargerCurrent() - GetInverterCurrent() - Fans_EstimateCurrent_A();
+#warning There is no inverter current source yet, it is taken as 0 A (only right while charging). The charger current comes from Charger_GetOutputCurrent(); check the sign convention.
+    const float inverterAmps = 0.0f;
+    Sample_Set(&packCurrent, Charger_GetOutputCurrent() - inverterAmps - Fans_EstimateCurrent_A());
 #endif
 }
 
-int16_t CompressCurrent(const float amps){
-    if(isnan(amps)) return 0;
+float   Current_Get(void){      return Sample_Get(&packCurrent); }
 
-    const float scaled = roundf(amps * CURRENT2SAVED_SCALE);
-    if(scaled <= (float)INT16_MIN) return INT16_MIN;
-    if(scaled >= (float)INT16_MAX) return INT16_MAX;
-    return (int16_t)scaled;
+#warning Current_Compress: float -> int16 scale (SCALE_CURRENT) not checked
+size_t Current_Compress(uint8_t * const buf, const size_t cap){
+    return Compress_ScaledI16(&packCurrent.value, 1, SCALE_CURRENT, buf, cap);
 }
-
+ticks_t Current_GetTicks(void){ return Sample_GetTicks(&packCurrent); }

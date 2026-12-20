@@ -10,6 +10,7 @@
 #include "Charger.h"
 #include "Charger_Hardware.h"
 #include "PhantomTimers.h"
+#include "PhantomAlgorithms.h"
 #include <string.h>
 
 /*----------------------------------------------------------------------------------------------------
@@ -59,7 +60,7 @@ typedef enum {
 static ChargerState_t    s_state = CHARGER_STATE_NOT_CHARGING;
 static uint64_t          s_stateEntryTick = 0U;       /* when s_state was entered, for the timers */
 static battery2Charger_t s_battery;                   /* last data from the application           */
-static float             s_maxCurrent = 0.0f;         /* charge current the BMS allows now (A)    */
+static float             s_maxCurrent = 0.0f;         /* charge current the BMS allows now (A), built up from the steps */
 
 /* What we ask the charger for. Starts disabled. */
 static struct {
@@ -279,6 +280,7 @@ static void Charger_OutputOff(void)
 void Charger_FaultShutdown(void)
 {
     Charger_OutputOff();
+    s_maxCurrent = 0.0f;                /* after the fault the current ramps up from 0 again */
     SetState(CHARGER_STATE_CHARGER_FAULT);
 }
 
@@ -304,8 +306,7 @@ bool Charger_IsCharging(void)
            (s_state == CHARGER_STATE_CC_CHARGING)      ||
            (s_state == CHARGER_STATE_CV_CHARGING)      ||
            (s_state == CHARGER_STATE_EOC_CHARGING)     ||
-           (s_state == CHARGER_STATE_RE_CHARGING)      ||
-           (s_state == CHARGER_STATE_UNBALANCED_CELLS);
+            (s_state == CHARGER_STATE_RE_CHARGING)     ;
 }
 
 bool Charger_IsChargeComplete(void)
@@ -331,54 +332,17 @@ void Charger_Init(void)
 /*----------------------------------------------------------------------------------------------------
  * Step 1: battery data
  *----------------------------------------------------------------------------------------------------*/
-static bool Charger_UpdateBatteryData(const battery2Charger_t * const battery, const float Max_current)
+static bool Charger_UpdateBatteryData(const battery2Charger_t * const battery)
 {
     if (battery == NULL) return false;
     s_battery = *battery;
-    s_maxCurrent = (Max_current > 0.0f) ? Max_current : 0.0f;   /* negative / NaN -> 0 = no charging */
+    s_maxCurrent = ClampF(s_maxCurrent + battery->current_step_A, 0.0f, CHARGER_OUTPUT_MAX_CURRENT_A);   /* NaN -> 0 = no charging */
     return true;
 }
 
 /*----------------------------------------------------------------------------------------------------
  * Step 2: state machine
  *----------------------------------------------------------------------------------------------------*/
-static bool IsProtectionState(const ChargerState_t state)
-{
-    return (state == CHARGER_STATE_OVERHEATED_CELL) || (state == CHARGER_STATE_COLD_CELL) ||
-           (state == CHARGER_STATE_OVERCHARGED_CELL) || (state == CHARGER_STATE_UNBALANCED_CELLS);
-}
-
-/* Cell protections, highest priority first. Each one uses a set threshold to enter and
- * a (lower) clear threshold to stay, so they cannot chatter. A protection that is
- * already active is never overridden by one with lower priority.
- * Returns true if it changed or holds the state this cycle. */
-static bool ApplyProtections(void)
-{
-    const float delta = s_battery.cell_max_V - s_battery.cell_min_V;
-
-    const bool hot  = (s_state == CHARGER_STATE_OVERHEATED_CELL)
-                    ? (s_battery.temp_max   >= CHARGER_OVERTEMP_CLEAR_C)
-                    : (s_battery.temp_max   >  CHARGER_OVERTEMP_SET_C);
-    const bool cold = (s_state == CHARGER_STATE_COLD_CELL)
-                    ? (s_battery.temp_min   <= CHARGER_UNDERTEMP_CLEAR_C)
-                    : (s_battery.temp_min   <  CHARGER_UNDERTEMP_SET_C);
-    const bool over = (s_state == CHARGER_STATE_OVERCHARGED_CELL)
-                    ? (s_battery.cell_max_V >= CHARGER_OVERCHARGE_CLEAR_V)
-                    : (s_battery.cell_max_V >  CHARGER_OVERCHARGE_SET_V);
-    const bool unb  = (s_state == CHARGER_STATE_UNBALANCED_CELLS)
-                    ? (delta                >= CHARGER_UNBALANCE_CLEAR_DELTA_V)
-                    : (delta                >  CHARGER_UNBALANCE_SET_DELTA_V);
-
-    if      (hot)  SetState(CHARGER_STATE_OVERHEATED_CELL);
-    else if (cold) SetState(CHARGER_STATE_COLD_CELL);
-    else if (over) SetState(CHARGER_STATE_OVERCHARGED_CELL);
-    else if (unb)  SetState(CHARGER_STATE_UNBALANCED_CELLS);
-    else if (IsProtectionState(s_state)) SetState(CHARGER_STATE_START_CHARGING);   /* everything cleared */
-    else return false;
-
-    return true;
-}
-
 #warning "Charger status is never checked for age: if Message 2 stops arriving, the old status flags and current stay in use"
 #warning "CHARGER_STATUS_STARTING (charger did not start / reverse polarity) is not monitored: a wiring fault would just look like 'charging'"
 static void Charger_UpdateStateMachine(const uint8_t flags)
@@ -398,9 +362,6 @@ static void Charger_UpdateStateMachine(const uint8_t flags)
         SetState(CHARGER_STATE_NOT_CHARGING);
         return;
     }
-
-    /* 3. Cell protections */
-    if (ApplyProtections()) return;
 
     /* 4. Normal charge cycle */
     const float cellMin = s_battery.cell_min_V;
@@ -464,7 +425,7 @@ static void Charger_UpdateStateMachine(const uint8_t flags)
             else if (StateTimeElapsed(CHARGER_EOC_HOLD_TIME_MIN))       SetState(CHARGER_STATE_INHIBIT_CHARGING);
             break;
 
-        default:    /* protection states are handled above; anything else is invalid */
+        default:    /* the unbalanced state is handled above; anything else is invalid */
             SetState(CHARGER_STATE_NOT_CHARGING);
             break;
     }
@@ -503,16 +464,10 @@ static void Charger_UpdateOutputsFromState(void)
         case CHARGER_STATE_RE_CHARGING:
             SetOutput(v, BmsLimited(ColdDerated(CHARGER_RECHARGE_CURRENT_AMPS)), true);
             break;
-        case CHARGER_STATE_UNBALANCED_CELLS:
-            SetOutput(v, BmsLimited(CHARGER_UNBALANCED_CURRENT_AMPS), true);
-            break;
 
         case CHARGER_STATE_NOT_CHARGING:
         case CHARGER_STATE_INHIBIT_CHARGING:
         case CHARGER_STATE_DONE_CHARGING:
-        case CHARGER_STATE_OVERCHARGED_CELL:
-        case CHARGER_STATE_OVERHEATED_CELL:
-        case CHARGER_STATE_COLD_CELL:
         case CHARGER_STATE_CHARGER_FAULT:
         default:
             Charger_OutputOff();
@@ -523,9 +478,9 @@ static void Charger_UpdateOutputsFromState(void)
 /*----------------------------------------------------------------------------------------------------
  * One full cycle (call every 1 s)
  *----------------------------------------------------------------------------------------------------*/
-CanStatus_t Charger_Update(const battery2Charger_t * const battery, const uint8_t flags, const float Max_current)
+CanStatus_t Charger_Update(const battery2Charger_t * const battery, const uint8_t flags)
 {
-    if (Charger_UpdateBatteryData(battery, Max_current)) {
+    if (Charger_UpdateBatteryData(battery)) {
         Charger_UpdateStateMachine(flags);
         Charger_UpdateOutputsFromState();
     } else {
@@ -534,4 +489,15 @@ CanStatus_t Charger_Update(const battery2Charger_t * const battery, const uint8_
     return Charger_SendAllCommands();
 }
 
+size_t Charger_Compress(uint8_t * const buf, const size_t cap)
+{
+    if (cap < CHARGER_COMPRESSED_BYTES) return 0;
+    buf[0] = (uint8_t)s_state;
+    write_u16_BE(&buf[1], Charger_GetOutputVoltage16());
+    write_u16_BE(&buf[3], (uint16_t)Charger_GetOutputCurrent16());
+    buf[5] = Charger_GetStatusFlags();
+    return CHARGER_COMPRESSED_BYTES;
+}
+
+#warning "The charger state numbers changed (OVERCHARGED / OVERHEATED / COLD removed): update the Python decoder"
 #warning "Untested with a real charger"

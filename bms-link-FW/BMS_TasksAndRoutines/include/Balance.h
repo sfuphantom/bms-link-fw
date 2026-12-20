@@ -36,15 +36,22 @@
 #define BALANCE_CHARGE_RAMP_AMPS        1.0f    // limit is at most this far above the current the charger gives now
 
 ///////////////////////////////////////////////////////////////////
-// Call it often. drain[] = drain switch per cell (true = draining). It is the last result going in
-// (zero it once at startup, the hysteresis needs it) and the new result coming out.
-// Any NaN in cellVolts turns every drain off.
-void Balance_Update(const float *cellVolts, bool *drain);   // both NUMBER_OF_CELLS_SERIES elements
+// Compressed: one nibble per cell, 0xF = draining, 0x0 = not. 2 cells per byte, the first cell in the high nibble.
+#define BALANCE_COMPRESSED_BYTES    ((NUMBER_OF_CELLS_SERIES + 1) / 2)
 
-// Total drain current of the cells that are draining.
-float Balance_GetDrainAmps(const float *cellVolts, const bool *drain);
+void Balance_Init(void);
 
-// Charge current limit for the charger. chargerAmps = what the charger gives now. 0 if an input is NaN.
-float Balance_GetMaxChargeAmps(const float maxCellVolt, const float chargerAmps);
+// Call it often. Updates the drain state (the hysteresis memory is in here).
+// Everything goes off if balancing is not allowed or any cell voltage is NaN.
+void Balance_Update(const float * const cellVolts, const bool allowBalance);
+
+// The current drain state, true = draining, NUMBER_OF_CELLS_SERIES values.
+void Balance_GetDrain(bool * const drain);
+
+size_t Balance_Compress(uint8_t * const buf, const size_t cap);
+
+// Charge current change the cells allow, A per call: negative = lower the current, positive = it may go up
+// (at most one ramp step). chargerAmps = what the charger gives now. A NaN input gives the biggest drop (no charging).
+float Balance_GetCurrentStep_A(const float maxCellVolt, const float chargerAmps);
 
 #endif /* PHANTOM_DRIVERS_INCLUDE_BALANCE_H_ */

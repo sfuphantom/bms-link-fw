@@ -1,26 +1,62 @@
 /*
- * BMS_Routines.c
+ * BMS_Routines.c - orchestration, see BMS_Routines.h
  */
-// #include "spi.h"
 #include <stdint.h>
 #include <stdbool.h>
+#include <math.h>
+#include <string.h>
 
-#include "SPI_helpers.h"
-#include "SlaveCommunication_Drivers.h"
-#include "SlaveCommunication_Functions.h"
-#include "SlaveCommunication_Hardware.h"
 #include "BMS_Routines.h"
-
-#include "Can_Helpers.h"
 #include "PhantomAlgorithms.h"
 
-#include "BMS_Data.h"
-#include "Charger.h"
-#include "GetBatteryVoltage.h"
-#include "Fault_handler.h"
+#include "SlaveCommunication_Functions.h"
+#include "SlaveState.h"
+#include "CellVoltages.h"
+#include "CellTemp.h"
+#include "BatteryVoltage.h"
+#include "Current.h"
+#include "SOC.h"
+#include "Resistance.h"
 #include "Balance.h"
 #include "IMD.h"
+#include "Charger.h"
+#include "Fans.h"
+#include "Contactors.h"
+#include "BMS_StateMachine.h"
+#include "Fault_handler.h"
 #include "GIO_helpers.h"
+#include "Can_Helpers.h"
+#include "LogData.h"
+
+//----------------------------------------------------------------------------------------------------
+// Init
+//----------------------------------------------------------------------------------------------------
+void BMS_Routines_Init(void)
+{
+    CellVoltages_Init();
+    CellTemp_Init();
+    BatteryVoltage_Init();
+    Current_Init();
+    SOC_Init();
+    Resistance_Init();
+    IMD_Init();
+    Balance_Init();
+    SlaveState_Init();
+    Contactors_Init();
+    BMS_StateMachine_Init();
+
+    Charger_Init();
+    Fault_Init();           // after CAN and the charger
+}
+
+void BMS_Routines_Restart(void)
+{
+    Fans_Init();
+    Fault_Reset();
+    if (initLink() == SLAVE_OK) {
+        (void)SlaveState_InitConfig();
+    }
+}
 
 //----------------------------------------------------------------------------------------------------
 // Helpers: turn a driver answer into a RoutineResult_t
@@ -49,105 +85,103 @@ static RoutineResult_t fromSlave(const SlaveStatus_t status)
 }
 
 //----------------------------------------------------------------------------------------------------
-RoutineResult_t MeasureCellVoltage_Routine(uint8_t * const step)
+RoutineResult_t MeasureCellVoltage_Routine(RoutineStep_t * const step)
 {
-    float * const cellVolt = Cell_GetVoltWritePtr();
+    bool over, under;
 
     (void)step;
+    const SlaveStatus_t status = CellVoltages_Measure();
+    if (status != SLAVE_OK) { return fromSlave(status); }
 
-#warning Cell over/under voltage is not checked anywhere here (was a TODO in the old code). Who raises CELL_OVERVOLT_FLAG / CELL_UNDERVOLT_FLAG?
-    return fromSlave(MeasureCellVoltage(cellVolt, NUMBER_OF_CELLS_SERIES));
-}
-
-//----------------------------------------------------------------------------------------------------
-RoutineResult_t SetBalanceRate_Routine(uint8_t * const step)
-{
-    (void)step;
-
-    // Balance only while charging and with no fault. Otherwise make sure every DCC bit is off.
-    bool drain[NUMBER_OF_SLAVE_BOARDS_TOTAL];
-    if (BMS_GetState() == BMS_CHARGING && !Fault_Any()) {
-        const float * const allCellVolts = Cell_GetVoltReadPtr(0);
-        Balance_Update(allCellVolts, drain);
-    }
-    else {
-        memset(drain, 0, NUMBER_OF_CELLS_SERIES * sizeof(drain[0]));
-    }
-
-    Cell_SetDrain(drain);
-    setDCC_BoolArray(drain);
-    return fromSlave(Write_CFGR());
-}
-
-//----------------------------------------------------------------------------------------------------
-RoutineResult_t CheckSlaveFlags_Routine(uint8_t * const step)
-{
-    uint32_t flags = 0;
-    SlaveStatus_t status = SLAVE_OK;
-
-    (void)step;
-
-#if !USE_ANILOG_GPIO
-    status = MeasureRef2ndVoltage();
-#endif
-    if (status == SLAVE_OK) { status = ReadStatAndGetFlags(&flags); }
-    if (status != SLAVE_OK) { return fromSlave(status); }       // a failed read must not look like "no faults"
-
-    Fault_RaiseSlaveMask((uint16_t)flags);      // flags is made from 16 bit per-board masks, nothing is lost
+    CellVoltages_Check(&over, &under);
+    Fault_ReportBMS(CELL_OVERVOLT_FLAG,  over);
+    Fault_ReportBMS(CELL_UNDERVOLT_FLAG, under);
     return ROUTINE_OK;
 }
 
 //----------------------------------------------------------------------------------------------------
-RoutineResult_t MeasurePackVoltage_Routine(uint8_t * const step)
+RoutineResult_t UpdateFaultOutputs_Routine(RoutineStep_t * const step)
 {
-    float packVoltage;
-    const bool returnVal = MeasureBatteryVoltage(&packVoltage);
+    uint8_t frame[FAULT_CAN_BYTES];
 
     (void)step;
-    if (returnVal) { Pack_SetVolt(packVoltage); }       // do not store a voltage that was not measured
-    return fromBool(returnVal, ROUTINE_FAIL_COMM);
+    // The fault line is low while anything is latched. Nothing else is done before it.
+    // gio_write(GIO_IMD_FAULT_PIN, Fault_Any() ? GIO_LOW : GIO_HIGH);
+
+    if (Fault_GetCANFrame(frame) && can_send(BMS2ALL_FAULT, frame, sizeof(frame))) {
+        Fault_CANFrameSent();
+    }
+    return ROUTINE_OK;
 }
 
 //----------------------------------------------------------------------------------------------------
-RoutineResult_t MonitorIMD_Routine(uint8_t * const step)
+RoutineResult_t SetBalanceRate_Routine(RoutineStep_t * const step)
 {
-    IMDData_t imd;
+    float cellVolts[NUMBER_OF_CELLS_SERIES];
+    bool drain[NUMBER_OF_CELLS_SERIES];
 
     (void)step;
-    if (readIMDSignal(&imd.freq, &imd.duty)){
+    CellVoltages_Get(cellVolts);
+
+    // Fault mode: balancing is only allowed while charging and with no fault, otherwise every drain is off
+    Balance_Update(cellVolts, BMS_IsCharging() && !Fault_Any());
+    Balance_GetDrain(drain);
+
+    return fromSlave(SlaveState_WriteDCC(drain, ARRAY_LEN(drain)));
+}
+
+//----------------------------------------------------------------------------------------------------
+RoutineResult_t CheckSlaveFlags_Routine(RoutineStep_t * const step)
+{
+    uint16_t faults;
+
+    (void)step;
+    const SlaveStatus_t status = SlaveState_Check(&faults);
+    if (status != SLAVE_OK) { return fromSlave(status); }   // a failed read must not look like "no faults"
+
+    Fault_ReportSlaveMask(faults);
+    return ROUTINE_OK;
+}
+
+//----------------------------------------------------------------------------------------------------
+RoutineResult_t MeasurePackVoltage_Routine(RoutineStep_t * const step)
+{
+    (void)step;
+    return fromBool(BatteryVoltage_Measure(), ROUTINE_FAIL_COMM);
+}
+
+//----------------------------------------------------------------------------------------------------
+RoutineResult_t MonitorIMD_Routine(RoutineStep_t * const step)
+{
+    bool fault;
+
+    (void)step;
+    if (!IMD_Update(&fault)) {
         return ROUTINE_FAIL_BAD_VALUE;
     }
-
-    imd.resistance = IMD_CalcResistance(imd.duty);
-    imd.isolation  = IMD_CalcIsolation(imd.duty);
-    imd.state      = IMD_CalcState(imd.duty, imd.freq);
-    IMD_SetData(imd);
-
-    set_IMD_fault_state(imd.isolation, imd.state);
-    if (IMD_HasFault(imd.duty, imd.freq, imd.resistance, imd.isolation, imd.state)) {
-        Fault_RaiseIMD();
-    }
+    const IMDData_t imd = IMD_GetData();
+    Fault_SetIMDState(imd.isolation, imd.state);
+    Fault_ReportBMS(IMD_FAULT_FLAG, fault);
     return ROUTINE_OK;
 }
 
 //----------------------------------------------------------------------------------------------------
-RoutineResult_t MonitorCellTemp_Routine(uint8_t * const step)
+RoutineResult_t MonitorCellTemp_Routine(RoutineStep_t * const step)
 {
     (void)step;
-#warning MonitorCellTemp_Routine is empty (it had no return at all before). Returns SKIPPED so it can never raise anything.
-    return ROUTINE_SKIPPED;
+    // CellTemp_Measure is a placeholder. When it works, check the limits here and report OVERTEMP_FLAG / UNDERTEMP_FLAG.
+    return CellTemp_Measure() ? ROUTINE_OK : ROUTINE_SKIPPED;
 }
 
 //----------------------------------------------------------------------------------------------------
-RoutineResult_t EstimateSOC_Routine(uint8_t * const step)
+RoutineResult_t EstimateSOC_Routine(RoutineStep_t * const step)
 {
     (void)step;
-#warning EstimateSOC_Routine is a placeholder, nothing is estimated yet. Returns SKIPPED.
-    return ROUTINE_SKIPPED;
+    return SOC_Estimate() ? ROUTINE_OK : ROUTINE_SKIPPED;
 }
 
 //----------------------------------------------------------------------------------------------------
-RoutineResult_t MeasureResistance_Routine(uint8_t * const step)
+RoutineResult_t MeasureResistance_Routine(RoutineStep_t * const step)
 {
     // Pseudo code. *step remembers which part we are in, return ROUTINE_WAITING during the waits.
     //  1. must be in charging state (if not: ROUTINE_SKIPPED)
@@ -159,6 +193,7 @@ RoutineResult_t MeasureResistance_Routine(uint8_t * const step)
     //  7. measure cell voltage (CV_load), measure current (I_load)
     //  8. R_i = |(CV_open - CV_load) / (I_open - I_load)|     (check I_open != I_load before dividing)
     //  9. stop overriding the charger and balancing           (also on every fail / timeout exit)
+    //     Resistance_Set(cells, pack) stores the result. The waits can use Timeout_t (PhantomTimers.h).
 
     (void)step;
 #warning MeasureResistance_Routine is a placeholder, nothing is measured yet. Returns SKIPPED.
@@ -166,54 +201,124 @@ RoutineResult_t MeasureResistance_Routine(uint8_t * const step)
 }
 
 //----------------------------------------------------------------------------------------------------
-RoutineResult_t SendChargerControls_Routine(uint8_t * const step)
+// The lowest of the steps wins: a negative one lowers the charge current, positive ones raise it.
+// NaN = that limiter has no opinion. Nobody has one: 0, the current stays.
+static float lowestStep(const float * const steps, const size_t count)
 {
-    battery2Charger_t battery2Charger;
-#warning do not be 0: add values. State flag is hardcoded to 0, so the charger state machine is not getting real input.
-    const uint8_t chargerStateFlag = 0;
-#warning can add more. The max charge current is hardcoded to 10 A.
-    const float Max_current = 10;//Balance_GetMaxChargeAmps(battery2Charger.cell_max_V, const float maxDieTempC, const float prevLimitAmps);
+    float lowest = NAN;
+
+    for (size_t i = 0; i < count; i++) {
+        if (!isnan(steps[i]) && (isnan(lowest) || (steps[i] < lowest))) {
+            lowest = steps[i];
+        }
+    }
+    return isnan(lowest) ? 0.0f : lowest;
+}
+
+RoutineResult_t SendChargerControls_Routine(RoutineStep_t * const step)
+{
+#warning CHARGER_CTRL_FLAG_CHARGE_ENABLE is still never set (as before), so the charger does not charge. Set it from the BMS state when the temperatures are real.
+    // Fault mode: with a fault the charger goes to its fault state (output off), when it is gone it may leave it
+    const uint8_t chargerFlags = Fault_Any() ? CHARGER_CTRL_FLAG_EXTERNAL_FAULT : CHARGER_CTRL_FLAG_FAULT_RESET;
 
     (void)step;
-#warning need actual_Ah function and calc
-    battery2Charger.actual_Ah = 0;
-    battery2Charger.soc = Pack_GetSOC();
+    Current_Measure();      // NEW: nothing ever stored the pack current before, it was always 0
 
-    battery2Charger.cell_avg_V = Cell_GetAvgVolt();
-    battery2Charger.cell_max_V = Cell_GetMaxVolt();
-    battery2Charger.cell_min_V = Cell_GetMinVolt();
+    const float soc = SOC_GetPack();
+    const uint8_t socPercent = isnan(soc) ? 0 : (uint8_t)clampValue(soc, 0.0, 100.0);
 
-    battery2Charger.temp_max = Thermistor_GetMaxTemp();
-    battery2Charger.temp_min = Thermistor_GetMinTemp();
+    const float currentSteps[] = {
+        Balance_GetCurrentStep_A(CellVoltages_GetMax(), Charger_GetOutputCurrent()),
+        CellTemp_GetCurrentStep_A(),
+    };
 
-    battery2Charger.charge_current_A = Pack_GetCurrent();
-    battery2Charger.pack_voltage_V = Pack_GetVolt();
+#warning actual_Ah needs a function and calculation, it is 0 for now.
+    const battery2Charger_t battery2Charger = {
+        .actual_Ah        = 0,
+        .pack_voltage_V   = BatteryVoltage_Get(),
+        .charge_current_A = Current_Get(),
+        .soc              = socPercent,
+        .temp_max         = CellTemp_GetMax(),
+        .temp_min         = CellTemp_GetMin(),
+        .cell_max_V       = CellVoltages_GetMax(),
+        .cell_min_V       = CellVoltages_GetMin(),
+        .cell_avg_V       = CellVoltages_GetAvg(),
+        .current_step_A   = lowestStep(currentSteps, ARRAY_LEN(currentSteps)),
+    };
 
-    Charger_Update(&battery2Charger, chargerStateFlag, Max_current);
+    // The CAN result is ignored, as before
+    Charger_Update(&battery2Charger, chargerFlags);
 
     return ROUTINE_OK;
 }
+
 //----------------------------------------------------------------------------------------------------
-RoutineResult_t ControlFans_Routine(uint8_t * const step)
+RoutineResult_t UpdateFans_Routine(RoutineStep_t * const step)
 {
     (void)step;
-#warning ControlFans_Routine is empty. Returns SKIPPED, and it has no task row.
-    return ROUTINE_SKIPPED;
+    Fans_Update(Fault_Any(), CellTemp_GetMax());        // fault mode is in the fan state machine
+    return ROUTINE_OK;
 }
+
 //----------------------------------------------------------------------------------------------------
-RoutineResult_t KeepSlavesAwake_Routine(uint8_t * const step)
+RoutineResult_t KeepSlavesAwake_Routine(RoutineStep_t * const step)
 {
     (void)step;
     return fromSlave(KeepAlive());
 }
 
 //----------------------------------------------------------------------------------------------------
-#if BMS_DEBUG_TASK_ENABLE
-RoutineResult_t Debug_Routine(uint8_t * const step)
+RoutineResult_t UpdateBMSState_Routine(RoutineStep_t * const step)
+{
+    (void)step;
+#warning UpdateBMSState_Routine: shouldCharge / runBMS / vcuFault / clearFault have no source yet (all false). The task is disabled.
+    BMS_StateInputs_t in = { .shouldCharge = false, .runBMS = false, .vcuFault = false,
+                             .hasFault = Fault_Any(), .clearFault = false };
+
+    if (in.hasFault)   { Contactors_SetState(CONTACTORS_OPEN); }     // fault mode
+    if (in.clearFault) { Fault_RequestClear(); }
+    BMS_StateMachine_Update(&in);
+    return ROUTINE_OK;
+}
+
+//----------------------------------------------------------------------------------------------------
+// Every module compresses its own data, LogData only frames and sends it
+RoutineResult_t SendLog_Routine(RoutineStep_t * const step)
+{
+    LogInputs_t in;
+
+    (void)step;
+    memset(&in, 0, sizeof(in));
+
+    CellVoltages_Compress(in.cellVolt, sizeof(in.cellVolt));
+    CellTemp_Compress(in.cellTemp, sizeof(in.cellTemp));
+    Resistance_CompressCells(in.cellRes, sizeof(in.cellRes));
+    SOC_CompressCells(in.cellSOC, sizeof(in.cellSOC));
+
+    BatteryVoltage_Compress(in.packVolt, sizeof(in.packVolt));
+    Current_Compress(in.packCurrent, sizeof(in.packCurrent));
+    SOC_CompressPack(in.packSOC, sizeof(in.packSOC));
+    Resistance_CompressPack(in.packRes, sizeof(in.packRes));
+
+    IMD_Compress(in.imd, sizeof(in.imd));
+    Charger_Compress(in.charger, sizeof(in.charger));
+    SlaveState_Compress(in.slaveState, sizeof(in.slaveState));
+    Fans_Compress(in.fans, sizeof(in.fans));
+    Balance_Compress(in.balance, sizeof(in.balance));
+
+    BMS_StateMachine_Compress(in.bmsState, sizeof(in.bmsState));
+    Contactors_Compress(in.contactors, sizeof(in.contactors));
+    Fault_CompressFlags(in.faultFlags, sizeof(in.faultFlags));
+
+    SendDataRoutine_Serial(&in);
+    return ROUTINE_OK;
+}
+
+//----------------------------------------------------------------------------------------------------
+RoutineResult_t Debug_Routine(RoutineStep_t * const step)
 {
     (void)step;
 #warning GIO_DEBUG_PIN (A2) also has the Debug_GIO_Notification interrupt in Fault_handler.h. If A2 is an input/interrupt there, toggling it will not show on a scope (or may trigger that callback). Use a free output pin if so.
     gio_toggle(GIO_DEBUG_PIN);      // scope this: one toggle per run, so a period of 0 shows the loop time
     return ROUTINE_OK;
 }
-#endif

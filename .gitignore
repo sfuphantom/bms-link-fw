@@ -3,7 +3,6 @@
 RemoteSystemsTempFiles/.project
 .jxbrowser.userdata
 **/bms-link-FW/.jxbrowser-data/
-.cproject
 .ccsproject
 .project
 .clangd
@@ -13,3 +12,6 @@ bms-link-FW/.theia/
 bms-link-FW/.settings/
 bms-link-FW/Release/
 bms-link-FW/targetConfigs/
+TMS570LS1224_LaunchPad/
+TMS570LS1227_VCU/
+*.zip

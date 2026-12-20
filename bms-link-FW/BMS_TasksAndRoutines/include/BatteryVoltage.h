@@ -1,15 +1,12 @@
 /*
- * GetBatteryVoltage.h
- *
- *  Created on: Sep 13, 2026
- *      Author: tanjo
+ * BatteryVoltage.h - owns the pack voltage sample.
  */
-
-#ifndef PHANTOM_DRIVERS_INCLUDE_GETBATTERYVOLTAGE_H_
-#define PHANTOM_DRIVERS_INCLUDE_GETBATTERYVOLTAGE_H_
+#ifndef PHANTOM_DRIVERS_INCLUDE_BATTERYVOLTAGE_H_
+#define PHANTOM_DRIVERS_INCLUDE_BATTERYVOLTAGE_H_
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "Phantom_samples.h"
 
 // 0 = sum of slave-board SC voltages (current hardware)
 // 1 = HV board, ADS7044 over SPI (future). Can be set from the build flags.
@@ -17,10 +14,7 @@
 #define USE_HV_BOARD            0
 #endif
 
-// Compressed format: unsigned, 0.01 V per count (max 655.35 V)
-#define VOLT2SAVED_SCALE        (100.0f)
-
-// Fault limits, in compressed units (0.01 V): 410 V and 260 V
+// Fault limits, in 0.01 V units: 410 V and 260 V
 #define HV_OVER_VOLT_FLAG       41000
 #define HV_UNDER_VOLT_FLAG      26000
 
@@ -37,10 +31,14 @@
 #define HV_ADC2VOLTS_OFFSET     3.3f        // TODO: placeholder, not known yet
 #endif
 
-// Raw measurement. Returns false (and leaves *volts_out untouched) if the reading is invalid.
-bool MeasureBatteryVoltage(float *volts_out);
+// Compressed: uint16, volts * SCALE_PACK_VOLT. Keep the scale the same in uart_receiver.py
+#define SCALE_PACK_VOLT                 100.0f
+#define PACK_VOLTAGE_COMPRESSED_BYTES   (sizeof(uint16_t))
 
-// float volts -> compressed (rounded, saturated to 0..65535, NaN -> 0)
-uint16_t CompressVoltage(float volts);
+void     BatteryVoltage_Init(void);
+bool     BatteryVoltage_Measure(void);      // stores a new sample. false (sample untouched) if the reading is invalid
+float    BatteryVoltage_Get(void);
+ticks_t  BatteryVoltage_GetTicks(void);
+size_t   BatteryVoltage_Compress(uint8_t * const buf, const size_t cap);
 
-#endif /* PHANTOM_DRIVERS_INCLUDE_GETBATTERYVOLTAGE_H_ */
+#endif /* PHANTOM_DRIVERS_INCLUDE_BATTERYVOLTAGE_H_ */
