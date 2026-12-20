@@ -7,11 +7,12 @@
  *
  *      Charger_Init();
  *      ...
- *      Charger_Update(&battery2Charger, CHARGER_CTRL_FLAG_CHARGE_ENABLE, Max_current);
+ *      Charger_Update(&battery2Charger, CHARGER_CTRL_FLAG_CHARGE_ENABLE);
  *
  *  Charger_Update() runs, in order: take battery data -> state machine -> state to
  *  setpoints -> send all CAN messages. Those four steps are private to Charger.c.
- *  Max_current = the most charge current (A) the BMS allows right now.
+ *  The most charge current the BMS allows is kept in here: every call adds
+ *  battery2Charger_t.current_step_A to it, clamped to 0 .. CHARGER_OUTPUT_MAX_CURRENT_A.
  *
  *  Layout, same as the BatteryCell files:
  *    Charger.h               this file: types and API
@@ -27,6 +28,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include "Can_helpers.h"
 
 /*----------------------------------------------------------------------------------------------------
@@ -63,10 +65,6 @@ typedef enum {
     CHARGER_STATE_INHIBIT_CHARGING,
     CHARGER_STATE_RE_CHARGING,
     CHARGER_STATE_DONE_CHARGING,
-    CHARGER_STATE_UNBALANCED_CELLS,
-    CHARGER_STATE_OVERCHARGED_CELL,
-    CHARGER_STATE_OVERHEATED_CELL,
-    CHARGER_STATE_COLD_CELL,            /* new: cell too cold to charge */
     CHARGER_STATE_CHARGER_FAULT
 } ChargerState_t;
 
@@ -83,7 +81,15 @@ typedef struct {
     float   cell_max_V;
     float   cell_min_V;
     float   cell_avg_V;
+    float   current_step_A;     /* change of the allowed charge current for this call: negative lowers it, positive raises it.
+                                   The caller takes the lowest of every limiter (cell voltage, temperature, ...). NaN = 0 A */
 } battery2Charger_t;
+
+/* Over charge, over / under temperature are not handled in here: the limiters give a negative current_step_A
+ * until the allowed current is 0, and the BMS faults shut the charger down (CHARGER_CTRL_FLAG_EXTERNAL_FAULT). */
+
+/* Compressed: state (1), output voltage raw (2), output current raw (2), status flags (1) */
+#define CHARGER_COMPRESSED_BYTES (sizeof(uint8_t) + sizeof(uint16_t) + sizeof(int16_t) + sizeof(uint8_t))
 
 /*----------------------------------------------------------------------------------------------------
  * Main API
@@ -93,10 +99,10 @@ void Charger_Init(void);
 /* One full cycle. Call every 1 s.
  *   battery     = latest battery data. NULL shuts the charger down.
  *   flags       = CHARGER_CTRL_FLAG_*
- *   Max_current = charge current (A) the BMS allows. The charger is never asked for more.
- *                 0 (or less / NaN) = no charging.
  * Returns the CAN send status. */
-CanStatus_t Charger_Update(const battery2Charger_t * const battery, const uint8_t flags, const float Max_current);
+CanStatus_t Charger_Update(const battery2Charger_t * const battery, const uint8_t flags);
+
+size_t Charger_Compress(uint8_t * const buf, const size_t cap);
 
 /* Read Message 2 (charger status) from its CAN box. CHARGER2BMS_DATA_FullRoutine() (called from the
  * CAN interrupt) already does this. CAN_OK or CAN_ERR_OVERRUN = status updated. */

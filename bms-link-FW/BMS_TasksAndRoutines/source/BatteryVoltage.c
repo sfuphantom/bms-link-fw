@@ -1,36 +1,33 @@
 /*
- * GetBatteryVoltage.c
- *
- *  Created on: Sep 14, 2026
- *      Author: tanjo
+ * BatteryVoltage.c
  */
-
-#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 
-// Must come before the #if USE_HV_BOARD checks below
-#include "GetBatteryVoltage.h"
-
-#if USE_HV_BOARD
-// #include "spi.h"
-#include "SPI_helpers.h"
-#else
-#include "SlaveCommunication_Hardware.h"
-#include "SlaveCommunication_Functions.h"
-#endif
-
+#include "BatteryVoltage.h"     // must come before the #if USE_HV_BOARD checks below
 #include "FullBattery_Hardware.h"
 #include "PhantomAlgorithms.h"
 
+#if USE_HV_BOARD
+#include "SPI_helpers.h"
+#else
+#include "SlaveState.h"
+#endif
 
+#warning HV_OVER_VOLT_FLAG / HV_UNDER_VOLT_FLAG are defined but nothing checks the pack voltage against them.
+
+static Sample_t packVolt;
+
+void BatteryVoltage_Init(void){
+    Sample_Init(&packVolt);
+}
 
 #if USE_HV_BOARD
 #warning HV board path: scale/offset are placeholders and the hardware had a known problem. Verify before use.
 
 // One 16-clock read. Returns false if the frame is clearly not a valid ADS7044 frame.
-static bool ReadHvCode(int16_t *code_out){
+static bool ReadHvCode(int16_t * const code_out){
     setCS(LOW, HV_CS_PIN_ID);
     const uint16_t frame = SPI_SR2Link_WORD_FAST(SPI_DUMMY_DATA_WORD);
     setCS(HIGH, HV_CS_PIN_ID);
@@ -44,33 +41,26 @@ static bool ReadHvCode(int16_t *code_out){
 }
 #endif
 
-bool MeasureBatteryVoltage(float *volts_out){
-    if(volts_out == NULL) return false;
-
+bool BatteryVoltage_Measure(void){
 #if USE_HV_BOARD
     int16_t code;
     if(!ReadHvCode(&code)) return false;
-
-    *volts_out = (code * HV_ADC2VOLTS_SCALE) + HV_ADC2VOLTS_OFFSET;
+    Sample_Set(&packVolt, (code * HV_ADC2VOLTS_SCALE) + HV_ADC2VOLTS_OFFSET);
     return true;
 #else
-    const StatusReg_t *status = GetStatusRegData();
-    if(status == NULL) return false;
-
     float SC[NUMBER_OF_SLAVE_BOARDS_TOTAL];
-    getStatus_SC(SC);
-    const float sum = arr_f_sum(SC, NUMBER_OF_SLAVE_BOARDS_TOTAL);
-    *volts_out = sum;
+
+    SlaveState_GetSC(SC);
+    if(arr_f_anyNaN(SC, ARRAY_LEN(SC))) return false;       // a board has not been read yet
+    Sample_Set(&packVolt, (float)arr_f_sum(SC, ARRAY_LEN(SC)));
     return true;
 #endif
 }
 
-uint16_t CompressVoltage(const float volts){
-    if(isnan(volts)) return 0;
+float   BatteryVoltage_Get(void){      return Sample_Get(&packVolt); }
 
-    const float scaled = roundf(volts * VOLT2SAVED_SCALE);
-    if(scaled <= 0.0f)              return 0;
-    if(scaled >= (float)UINT16_MAX) return UINT16_MAX;
-    return (uint16_t)scaled;
+#warning BatteryVoltage_Compress: float -> uint16 scale (SCALE_PACK_VOLT) not checked
+size_t BatteryVoltage_Compress(uint8_t * const buf, const size_t cap){
+    return Compress_ScaledU16(&packVolt.value, 1, SCALE_PACK_VOLT, buf, cap);
 }
-
+ticks_t BatteryVoltage_GetTicks(void){ return Sample_GetTicks(&packVolt); }

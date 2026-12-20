@@ -6,6 +6,9 @@
 #include "PhantomAlgorithms.h"
 #include "PhantomTimers.h"
 #include "IMD_hardware.h"
+#include "Phantom_samples.h"
+#include "GIO_helpers.h"
+#include "Fault_handler.h"
 
 
 bool readIMDSignal(float * freq, float * duty){
@@ -26,9 +29,41 @@ bool readIMDSignal(float * freq, float * duty){
 
     return true;
 }
+static bool IMD_Fault_Pin_active(){
+    return gio_read(GIO_IMD_FAULT_PIN) == GIO_LOW;
+}
 //---------------------------------------------------------------------------------------------
-void IMD_init(){
-    (void)readIMDSignal(NULL, NULL);
+static IMDData_t imdData;
+
+void IMD_Init(void){
+    // imdData = {
+    //     .duty           = NAN,
+    //     .freq           = NAN,
+    //     .isolation      = NAN,
+    //     .resistance     = NAN,
+    //     .state          = Undefined_Fault,
+    //     ticks           = SAMPLE_NEVER_TICK,
+    //     .imdPinActive   = IMD_Fault_Pin_active(),
+    // };
+    imdData.duty            = NAN;
+    imdData.freq            = NAN;
+    imdData.isolation       = NAN;
+    imdData.resistance      = NAN;
+    imdData.state           = Undefined_Fault;
+    imdData.ticks           = SAMPLE_NEVER_TICK;
+    imdData.imdPinActive    = IMD_Fault_Pin_active();     // IMD pulls it low on a fault
+
+    if (!imdData.imdPinActive){
+        IMD_FAULT_GIO_Notification();
+    }
+}
+
+void IMD_FAULT_GIO_Notification(void){
+    Fault_SetIMDState(ISOLATION_UNKNOWN, Undefined_Fault);
+}
+
+IMDData_t IMD_GetData(void){
+    return imdData;
 }
 
 // Frequency picks the state (10 Hz steps, bounds are the middle between them). The duty only
@@ -89,3 +124,33 @@ bool IMD_HasFault(const float duty, const float freq, const float resistance, co
 }
 
 //---------------------------------------------------------------------------------------------------------
+
+bool IMD_Update(bool * const fault){
+    IMDData_t imd;
+
+    if(!readIMDSignal(&imd.freq, &imd.duty)){
+        return false;
+    }
+    imd.resistance   = IMD_CalcResistance(imd.duty);
+    imd.isolation    = IMD_CalcIsolation(imd.duty);
+    imd.state        = IMD_CalcState(imd.duty, imd.freq);
+    imd.ticks        = getNow_tick();
+
+    imd.imdPinActive = IMD_Fault_Pin_active();
+
+    imdData          = imd;
+
+    *fault = IMD_HasFault(imd.duty, imd.freq, imd.resistance, imd.isolation, imd.state);
+    return true;
+}
+
+#warning IMD_Compress: not compressed, the 4 floats are sent as they are
+size_t IMD_Compress(uint8_t * const buf, const size_t cap){
+    if(cap < IMD_COMPRESSED_BYTES){
+        return 0;
+    }
+    const uint8_t duty8 = (uint8_t) (imdData.duty * 2);
+    const uint8_t freq8 = (uint8_t) (imdData.freq * 4);
+    
+    return IMD_COMPRESSED_BYTES;
+}

@@ -68,8 +68,6 @@
 #include "emac.h" 
 
 /* USER CODE BEGIN (0) */
-#include "BMS_Data.h"
-
 /* USER CODE END */
 #pragma WEAK(esmGroup1Notification)
 void esmGroup1Notification(uint32 channel)

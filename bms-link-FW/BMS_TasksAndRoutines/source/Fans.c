@@ -24,6 +24,8 @@ FANS_STATIC_ASSERT(fans_start_duty_in_range,
  * concurrency; wrap writers in a critical section if both contexts use this. */
 static uint8_t FanDuty[NUMBER_OF_FANS_TOTAL];
 
+static FansState_t fansState = FANS_STATE_HIGH;     /* the same as FAN_START_DUTY */
+
 static uint8_t clampDuty(const uint8_t duty)
 {
     if (duty > FAN_MAX_DUTY) return FAN_MAX_DUTY;
@@ -98,11 +100,28 @@ void Fans_Init(void)
         pwmStart(FAN_HET_RAM, FAN_PWM_CHANNEL(i));
         FanDuty[i] = FAN_START_DUTY;
     }
+    fansState = FANS_STATE_HIGH;
 }
 
-void Fans_SetFault(void)
+#warning Fans_Update: the duty below FAN_TEMP_LOW_C is FAN_DUTY_LOW = FAN_MIN_DUTY (the request said 95 for both, which looked like a typo). With no temperature (NaN) the fans stay in the state they were in, so they keep the 95 % start duty.
+void Fans_Update(const bool fault, const float maxCellTemp_C)
 {
-    Fans_SetAllDuty(FAN_MAX_DUTY);
+    if (fault || (maxCellTemp_C > FAN_TEMP_HIGH_C)) {
+        fansState = FANS_STATE_HIGH;
+    }
+    else if (maxCellTemp_C < FAN_TEMP_LOW_C) {
+        fansState = FANS_STATE_LOW;
+    }
+    /* else: between the two, or NaN: keep the state */
+
+    Fans_SetAllDuty((fansState == FANS_STATE_HIGH) ? FAN_DUTY_HIGH : FAN_DUTY_LOW);
+}
+
+size_t Fans_Compress(uint8_t * const buf, const size_t cap)
+{
+    if (cap < FANS_COMPRESSED_BYTES) return 0;
+    memcpy(buf, FanDuty, FANS_COMPRESSED_BYTES);
+    return FANS_COMPRESSED_BYTES;
 }
 
 ///////////////////////////////////////////////////////////
@@ -117,6 +136,3 @@ float Fans_EstimateCurrent_A(void)
     }
     return FAN_CURRENT_AT_100_A * (float)dutySum / 100.0f;
 }
-
-
-//---------------------------------------------------------------------------
